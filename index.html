@@ -63,8 +63,8 @@ function postHTML(post,replies){
 function programPage(id){
  var meta=INDEX.programs.filter(function(p){return String(p.id)===String(id)})[0];
  document.getElementById('app').innerHTML='<div class="empty">Loading program…</div>';
- shard(meta&&meta.shard?meta.shard:'programs.jsonl').then(function(rows){
-  var row=rows.filter(function(r){return String(r.id)===String(id)})[0];
+ Promise.all((meta&&meta.shards&&meta.shards.length?meta.shards:[meta&&meta.shard?meta.shard:'programs-0001.jsonl']).map(shard)).then(function(all){var rows=[].concat.apply([],all);
+  var parts=rows.filter(function(r){return String(r.id)===String(id)});var row=parts[0];if(row&&parts.length>1){row={id:row.id,program:row.program,comments:[],questions:[],replies:{}};parts.forEach(function(x){row.comments=row.comments.concat(x.comments||[]);row.questions=row.questions.concat(x.questions||[]);Object.assign(row.replies,x.replies||{})})}
   if(!row){document.getElementById('app').innerHTML='<div class="empty">Program indexed, full crawl pending. <a href="https://www.khanacademy.org'+esc(meta?meta.url:'')+'">Original on Khan Academy</a></div>';return}
   var p=row.program||{},rev=p.revision||p.latestRevision||{},code=rev.code||'';
   var isHTML=/<html|<!DOCTYPE/i.test(code);
