@@ -29,3 +29,5 @@ Public KA GraphQL safelisted queries (`safelist-queries.json`, via bhavjitChauha
 - Deleted/private programs and parent-post text for some reply threads aren't returned by public API.
 - Spin-off listing query errors on KA backend; spin-off counts preserved.
 - Not affiliated with Khan Academy. Preservation of public community content.
+
+Archive in progress.
