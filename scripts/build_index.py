@@ -6,7 +6,7 @@ progs=[dict(r) for r in c.execute("SELECT id,title,author_kaid AS authorKaid,aut
 for p in progs: p["shard"]="programs.jsonl"
 profs=[dict(r) for r in c.execute("SELECT kaid,nickname,done FROM profiles")]
 idx={"generated_at":datetime.datetime.now(datetime.timezone.utc).isoformat(),"programs":progs,"profiles":profs,
- "counts":{"programs_indexed":len(progs),"programs_crawled":sum(p["done"] for p in progs),"comments":sum(p["comments"] or 0 for p in progs),"questions":sum(p["questions"] or 0 for p in progs),"replies":sum(p["replies"] or 0 for p in progs),"profiles":len(profs)}}
+ "counts":{"programs_indexed":len(progs),"programs_crawled":sum(p["done"] for p in progs),"comments":sum((p["comments"] or 0) for p in progs if p["done"]),"questions":sum((p["questions"] or 0) for p in progs if p["done"]),"replies":sum((p["replies"] or 0) for p in progs if p["done"]),"profiles":len(profs)}}
 os.makedirs(os.path.join(ROOT,"site/data"),exist_ok=True)
 json.dump(idx,open(os.path.join(ROOT,"site/data/index.json"),"w"))
 json.dump(idx["counts"],open(os.path.join(ROOT,"manifest.json"),"w"),indent=1)

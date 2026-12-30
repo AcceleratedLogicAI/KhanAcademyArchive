@@ -1,0 +1,32 @@
+#!/usr/bin/env python3
+import json,os,glob
+ROOT=os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+rows=[json.loads(l) for l in open(os.path.join(ROOT,"data/programs.jsonl")) if l.strip()]
+# chunk oversized rows
+chunked=[]
+for r in rows:
+    if len(json.dumps(r))<=3_000_000: chunked.append(r); continue
+    comments=r.get("comments") or []; questions=r.get("questions") or []; replies=r.get("replies") or {}
+    # split comments+questions into slices of 200, replies attached by key slice
+    keys=list(replies.keys())
+    slices=[]
+    for i in range(0,max(len(comments),1),200): slices.append({"comments":comments[i:i+200],"questions":[],"replies":{}})
+    for i in range(0,len(questions),200): slices.append({"comments":[],"questions":questions[i:i+200],"replies":{}})
+    for i in range(0,len(keys),100): slices.append({"comments":[],"questions":[],"replies":{k:replies[k] for k in keys[i:i+100]}})
+    for j,sl in enumerate(slices):
+        chunked.append({"id":r["id"],"chunk":j,"program":r.get("program") if j==0 else None,**sl})
+os.makedirs(os.path.join(ROOT,"repo/data"),exist_ok=True)
+for f in glob.glob(os.path.join(ROOT,"repo/data/programs-*.jsonl")): os.remove(f)
+shard_of={}; cur=[]; size=0; n=1
+for r in chunked:
+    line=json.dumps(r,ensure_ascii=False)+"\n"
+    if size+len(line)>3_200_000 and cur:
+        open(os.path.join(ROOT,f"repo/data/programs-{n:04d}.jsonl"),"w").writelines(cur); n+=1; cur=[]; size=0
+    shard_of.setdefault(str(r["id"]),[]).append(f"programs-{n:04d}.jsonl")
+    cur.append(line); size+=len(line)
+if cur: open(os.path.join(ROOT,f"repo/data/programs-{n:04d}.jsonl"),"w").writelines(cur)
+idx=json.load(open(os.path.join(ROOT,"site/data/index.json")))
+for p in idx["programs"]:
+    sh=sorted(set(shard_of.get(str(p["id"]),[]))); p["shard"]=sh[0] if sh else "programs-0001.jsonl"; p["shards"]=sh
+json.dump(idx,open(os.path.join(ROOT,"repo/data/index.json"),"w"))
+print(len(rows),"programs",len(chunked),"chunks",n,"shards")
