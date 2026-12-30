@@ -1,0 +1,29 @@
+{
+ "pages": {
+  "hotlist": {
+   "url": "https://www.khanacademy.org/computer-programming",
+   "bytes": 3036,
+   "assets": [],
+   "title": "Client Challenge"
+  },
+  "program": {
+   "url": "https://www.khanacademy.org/computer-programming/minecraft/1523326697",
+   "bytes": 3036,
+   "assets": [],
+   "title": "Client Challenge"
+  },
+  "profile": {
+   "url": "https://www.khanacademy.org/profile/mohidmirza/",
+   "bytes": 3036,
+   "assets": [],
+   "title": "Client Challenge"
+  },
+  "discussion": {
+   "url": "https://www.khanacademy.org/profile/mohidmirza/discussion",
+   "bytes": 3036,
+   "assets": [],
+   "title": "Client Challenge"
+  }
+ },
+ "assets": []
+}

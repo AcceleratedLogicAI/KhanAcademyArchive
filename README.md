@@ -1,0 +1,31 @@
+# KhanAcademyArchive
+
+Preserving Khan Academy's computer-programming community forever: every program we can reach, its code, votes, spin-offs, full discussion (comments, questions, answers, replies — timestamps, votes, author profile links), and author profiles — before social features shut down (read-only **Jan 6, 2027**, discussions deleted **Feb 24, 2027**). Programs/profile links survive on KA; comments do not. That's why this exists.
+
+## Browse it
+`site/index.html` — GitHub Pages static site, KA-style UI: hotlist (TOP/HOT/RECENT), search, program pages (code + run iframe + votes + full discussion), profile pages (bio/points/programs). Data loaded client-side from `site/data/index.json` + JSONL shards in `data/`.
+
+## Scope — honest math
+- Khan Academy has **~14 million scratchpads** (KA engineering blog). Literally every program+comment at a respectful ~3 req/s is **years** of crawling and terabytes — impossible before Feb 24, 2027, and beyond GitHub repo limits.
+- So: **comments-first priority**. Enumerate TOP → HOT → RECENT (100/page, cursor pagination), crawl full discussion for highest-vote programs first (where the community actually is), then work down. Every shard pushed is permanent; crawler is resumable (`state.sqlite3` cursors/done flags) so it keeps grinding.
+- Also archived separately: TMH's complete presence in `TMHKhanAcademyArchive` (3,447 posts, 634 own programs, 1,067 commented programs).
+
+## Crawler
+```
+python3 scripts/crawler.py enumerate --sort TOP --pages 100
+python3 scripts/crawler.py enumerate --sort HOT --pages 100
+python3 scripts/crawler.py enumerate --sort RECENT --pages 100
+python3 scripts/crawler.py programs --limit 500   # votes desc: code+comments+questions+replies
+python3 scripts/crawler.py profiles --limit 500
+python3 scripts/build_index.py
+python3 scripts/crawler.py stats
+```
+Public KA GraphQL safelisted queries (`safelist-queries.json`, via bhavjitChauhan/khan-api safelist mirror), no login, rate-limited (KA_RATE env, default 3 req/s), exponential backoff on 429/5xx.
+
+## Frontend capture
+`frontend/` — attempted capture of KA public frontend HTML/CSS/JS for hotlist/program/profile/discussion. KA serves a bot-challenge shell to non-browser clients (see `frontend/manifest.json`), so real bundles weren't capturable this way; site UI is an original KA-style recreation. Browser-based capture can fill `frontend/` later.
+
+## Limits
+- Deleted/private programs and parent-post text for some reply threads aren't returned by public API.
+- Spin-off listing query errors on KA backend; spin-off counts preserved.
+- Not affiliated with Khan Academy. Preservation of public community content.
