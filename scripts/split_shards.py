@@ -28,5 +28,22 @@ if cur: open(os.path.join(ROOT,f"repo/data/programs-{n:04d}.jsonl"),"w").writeli
 idx=json.load(open(os.path.join(ROOT,"site/data/index.json")))
 for p in idx["programs"]:
     sh=sorted(set(shard_of.get(str(p["id"]),[]))); p["shard"]=sh[0] if sh else "programs-0001.jsonl"; p["shards"]=sh
-json.dump(idx,open(os.path.join(ROOT,"repo/data/index.json"),"w"))
-print(len(rows),"programs",len(chunked),"chunks",n,"shards")
+# Split the site index into <2MB parts: a single index.json outgrew the
+# GitHub push payload limit (HTTP 413 at ~5.3MB). index.json is now a
+# small manifest; the site loader assembles parts client-side.
+def write_parts(name,items):
+    for f in glob.glob(os.path.join(ROOT,f"repo/data/index-{name}-*.json")): os.remove(f)
+    parts=[]; cur=[]; size=2
+    for it in items:
+        l=len(json.dumps(it,ensure_ascii=False))+1
+        if size+l>2_000_000 and cur:
+            fn=f"index-{name}-{len(parts)+1:04d}.json"; json.dump(cur,open(os.path.join(ROOT,"repo/data",fn),"w"),ensure_ascii=False); parts.append(fn); cur=[]; size=2
+        cur.append(it); size+=l
+    if cur:
+        fn=f"index-{name}-{len(parts)+1:04d}.json"; json.dump(cur,open(os.path.join(ROOT,"repo/data",fn),"w"),ensure_ascii=False); parts.append(fn)
+    return parts
+manifest={"generated_at":idx.get("generated_at"),"counts":idx.get("counts"),
+ "program_parts":write_parts("programs",idx["programs"]),
+ "profile_parts":write_parts("profiles",idx.get("profiles") or [])}
+json.dump(manifest,open(os.path.join(ROOT,"repo/data/index.json"),"w"))
+print(len(rows),"programs",len(chunked),"chunks",n,"shards","index parts",manifest["program_parts"],manifest["profile_parts"])

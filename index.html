@@ -94,7 +94,12 @@ function route(){var h=location.hash.replace(/^#\//,'');var parts=h.split('/');
  else if(parts[0]==='program')programPage(parts[1]);else if(parts[0]==='profile')profilePage(parts[1]);
  else if(parts[0]==='profiles')profilesPage();else if(parts[0]==='search')search(decodeURIComponent(parts.slice(1).join('/')));else home('TOP')}
 document.getElementById('q').addEventListener('keydown',function(e){if(e.key==='Enter')location.hash='#/search/'+encodeURIComponent(e.target.value)});
-loadJSON('data/index.json').then(function(idx){INDEX=idx;
+loadJSON('data/index.json').then(function(idx){
+ if(idx.programs)return idx;
+ return Promise.all([].concat((idx.program_parts||[]).map(function(f){return loadJSON('data/'+f)}),(idx.profile_parts||[]).map(function(f){return loadJSON('data/'+f)}))).then(function(parts){
+  var np=(idx.program_parts||[]).length;
+  idx.programs=[].concat.apply([],parts.slice(0,np));idx.profiles=[].concat.apply([],parts.slice(np));return idx;});
+}).then(function(idx){INDEX=idx;
  document.getElementById('stats').textContent=idx.programs.length+' programs indexed · '+(idx.profiles||[]).length+' profiles · updated '+idx.generated_at;
  window.addEventListener('hashchange',route);route();
 }).catch(function(e){document.getElementById('app').innerHTML='<div class="empty">Archive index not generated yet ('+esc(e.message)+'). Run scripts/build_index.py</div>'});
