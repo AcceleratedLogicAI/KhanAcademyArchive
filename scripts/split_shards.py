@@ -42,8 +42,23 @@ def write_parts(name,items):
     if cur:
         fn=f"index-{name}-{len(parts)+1:04d}.json"; json.dump(cur,open(os.path.join(ROOT,"repo/data",fn),"w"),ensure_ascii=False); parts.append(fn)
     return parts
+# Split crawled profiles into <3.2MB shards too: a single profiles.jsonl
+# outgrew the GitHub push payload limit (HTTP 413 at ~5.0MB).
+def write_profile_shards():
+    for f in glob.glob(os.path.join(ROOT,"repo/data/profiles-*.jsonl")): os.remove(f)
+    parts=[]; cur=[]; size=0
+    src=os.path.join(ROOT,"data/profiles.jsonl")
+    lines=open(src).readlines() if os.path.exists(src) else []
+    for line in lines:
+        if size+len(line)>3_200_000 and cur:
+            fn=f"profiles-{len(parts)+1:04d}.jsonl"; open(os.path.join(ROOT,"repo/data",fn),"w").writelines(cur); parts.append(fn); cur=[]; size=0
+        cur.append(line); size+=len(line)
+    if cur:
+        fn=f"profiles-{len(parts)+1:04d}.jsonl"; open(os.path.join(ROOT,"repo/data",fn),"w").writelines(cur); parts.append(fn)
+    return parts
 manifest={"generated_at":idx.get("generated_at"),"counts":idx.get("counts"),
  "program_parts":write_parts("programs",idx["programs"]),
- "profile_parts":write_parts("profiles",idx.get("profiles") or [])}
+ "profile_parts":write_parts("profiles",idx.get("profiles") or []),
+ "profile_shards":write_profile_shards()}
 json.dump(manifest,open(os.path.join(ROOT,"repo/data/index.json"),"w"))
 print(len(rows),"programs",len(chunked),"chunks",n,"shards","index parts",manifest["program_parts"],manifest["profile_parts"])

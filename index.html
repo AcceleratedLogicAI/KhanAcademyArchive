@@ -84,7 +84,7 @@ function profilePage(kaid){
  var meta=(INDEX.profiles||[]).filter(function(p){return p.kaid===kaid})[0];
  var mine=INDEX.programs.filter(function(p){return p.authorKaid===kaid});
  document.getElementById('app').innerHTML='<h1>'+esc(meta?meta.nickname:kaid)+'</h1><p class="meta"><a href="https://www.khanacademy.org/profile/'+esc(kaid)+'/">Original Khan Academy profile</a></p><div id="prof"></div><h2>Programs ('+mine.length+' indexed)</h2><div class="grid">'+mine.map(card).join('')+'</div>';
- shard('profiles.jsonl').then(function(rows){var r=rows.filter(function(x){return x.kaid===kaid})[0];if(!r||!r.profile)return;var u=r.profile;
+ Promise.all((INDEX.profile_shards&&INDEX.profile_shards.length?INDEX.profile_shards:['profiles.jsonl']).map(function(f){return shard(f)})).then(function(partRows){var rows=[].concat.apply([],partRows);var r=rows.filter(function(x){return x.kaid===kaid})[0];if(!r||!r.profile)return;var u=r.profile;
   document.getElementById('prof').innerHTML='<p>'+esc((u.profile&&u.profile.bio)||u.bio||'')+'</p><p class="meta">'+esc(u.points||'')+' points · joined '+fmtDate(u.joined||u.dateJoined)+'</p>'}).catch(function(){})}
 function profilesPage(){document.getElementById('app').innerHTML='<h1>Profiles</h1><div class="grid">'+(INDEX.profiles||[]).slice(0,600).map(function(p){return '<div class="card"><div class="b"><h3><a href="#/profile/'+esc(p.kaid)+'">'+esc(p.nickname||p.kaid)+'</a></h3><div class="meta">'+esc(p.kaid)+'</div></div></div>'}).join('')+'</div>'}
 function search(q){q=q.toLowerCase();var list=INDEX.programs.filter(function(p){return ((p.title||'')+' '+(p.authorNickname||'')).toLowerCase().indexOf(q)>=0});
