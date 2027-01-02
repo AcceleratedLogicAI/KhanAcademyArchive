@@ -8,8 +8,14 @@ for col in ("image_path TEXT","editor_type TEXT","prog_type TEXT"):
 progs=[dict(r) for r in c.execute("SELECT id,title,author_kaid AS authorKaid,author_nickname AS authorNickname,votes,spinoffs,url,sorts,done,comments,questions,replies,image_path AS imagePath,editor_type AS editorType,prog_type AS type FROM programs ORDER BY votes DESC, id")]
 for p in progs: p["shard"]="programs.jsonl"
 profs=[dict(r) for r in c.execute("SELECT kaid,nickname,done FROM profiles ORDER BY kaid")]
-idx={"generated_at":datetime.datetime.now(datetime.timezone.utc).isoformat(),"programs":progs,"profiles":profs,
- "counts":{"programs_indexed":len(progs),"programs_crawled":sum(p["done"] for p in progs),"comments":sum((p["comments"] or 0) for p in progs if p["done"]),"questions":sum((p["questions"] or 0) for p in progs if p["done"]),"replies":sum((p["replies"] or 0) for p in progs if p["done"]),"profiles":len(profs)}}
+counts={"programs_indexed":len(progs),"programs_crawled":sum(p["done"] for p in progs),"comments":sum((p["comments"] or 0) for p in progs if p["done"]),"questions":sum((p["questions"] or 0) for p in progs if p["done"]),"replies":sum((p["replies"] or 0) for p in progs if p["done"]),"profiles":len(profs)}
+try:
+    q=c.execute("""SELECT count(*),sum(is_author),sum(is_commenter),sum(programs_done AND discussion_done),
+        coalesce(sum(programs_found),0),coalesce(sum(posts_found),0) FROM people""").fetchone()
+    counts.update({"people_known":q[0],"people_authors":q[1],"people_commenters":q[2],
+        "people_expanded":q[3],"people_programs_found":q[4],"people_posts_found":q[5]})
+except Exception: pass
+idx={"generated_at":datetime.datetime.now(datetime.timezone.utc).isoformat(),"programs":progs,"profiles":profs,"counts":counts}
 os.makedirs(os.path.join(ROOT,"site/data"),exist_ok=True)
 json.dump(idx,open(os.path.join(ROOT,"site/data/index.json"),"w"))
 json.dump(idx["counts"],open(os.path.join(ROOT,"manifest.json"),"w"),indent=1)
