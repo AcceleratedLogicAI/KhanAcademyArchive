@@ -1,8 +1,14 @@
 {
- "programs_indexed": 30016,
+ "programs_indexed": 43856,
  "programs_crawled": 10642,
  "comments": 253850,
  "questions": 51081,
  "replies": 396835,
- "profiles": 35983
+ "profiles": 35983,
+ "people_known": 29574,
+ "people_authors": 2100,
+ "people_commenters": 29573,
+ "people_expanded": 49,
+ "people_programs_found": 16850,
+ "people_posts_found": 309400
 }
