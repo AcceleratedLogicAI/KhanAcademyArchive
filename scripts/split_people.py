@@ -62,10 +62,23 @@ def chunk_row(r):
 # existing shards: which kaids (and row counts) are already sharded
 existing = sorted(glob.glob(os.path.join(DATA, "people-*.jsonl.gz.b64")))
 sharded_counts = {}
+# Site people index: kaid -> {nickname, shards containing them, counts}.
+# Without it a profile page would have to fetch every people shard
+# (~1.5MB each) just to find one person's discussion activity.
+people_index = {}
+def index_row(r, shard_name):
+    e = people_index.setdefault(r["kaid"], {"n": r.get("nickname"), "s": [], "c": None})
+    if shard_name not in e["s"]:
+        e["s"].append(shard_name)
+    if r.get("nickname"):
+        e["n"] = r["nickname"]
+    if r.get("counts"):  # chunk 0 / unchunked rows; latest expansion wins
+        e["c"] = r["counts"]
 last_rows, last_size = [], 0
 for i, path in enumerate(existing):
     rows = shard_rows(path)
     for r in rows:
+        index_row(r, os.path.basename(path))
         if r.get("chunk", 0) == 0:
             sharded_counts[r["kaid"]] = sharded_counts.get(r["kaid"], 0) + 1
     if i == len(existing) - 1:
@@ -102,13 +115,21 @@ for r in new_rows:
     if cur and cur_size + line_len > MAX_UNCOMPRESSED:
         flush()
         cur, cur_size, cur_name = [], 0, None
+    if cur_name is None:
+        cur_name = f"people-{len(parts) + 1:04d}.jsonl.gz.b64"
+        parts.append(cur_name)
+    index_row(r, cur_name)
     cur.append(r); cur_size += line_len
 if new_rows:
     flush()
 
+with open(os.path.join(DATA, "index-people.json"), "w") as f:
+    json.dump({"people": people_index}, f, ensure_ascii=False, separators=(",", ":"))
+
 mpath = os.path.join(DATA, "index.json")
 manifest = json.load(open(mpath)) if os.path.exists(mpath) else {}
 manifest["people_shards"] = parts
+manifest["people_index"] = "index-people.json"
 try:
     c = sqlite3.connect(os.path.join(ROOT, "state.sqlite3"))
     q = c.execute("""SELECT count(*),sum(is_author),sum(is_commenter),

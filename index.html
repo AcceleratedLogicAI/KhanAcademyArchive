@@ -220,15 +220,102 @@ function programPage(id){
 function notCrawled(meta){setTitle(decodeEntities(meta.title||'Program'));
  document.getElementById('app').innerHTML='<div class="empty"><h1>'+txt(meta.title||'Program')+'</h1><p>Indexed, but the full crawl has not reached this program yet, so its code and discussion are not archived here yet.</p><p><span class="votes">▲ '+fmtNum(meta.votes)+' votes</span> · '+fmtNum(meta.spinoffs)+' spin-offs · by <a href="#/profile/'+esc(meta.authorKaid||'')+'">'+txt(meta.authorNickname||'unknown')+'</a></p><p><a href="https://www.khanacademy.org'+esc(meta.url||'')+'">Original on Khan Academy</a> · <a href="#/">Back to the hotlist</a></p></div>'}
 function profileCard(p){return '<div class="card"><div class="b"><h3><a href="#/profile/'+esc(p.kaid)+'">'+txt(p.nickname||'Unknown profile')+'</a></h3><div class="meta">'+(p.done?'Profile archived':'Profile indexed')+'</div></div></div>'}
+/* People expansion: index-people.json maps kaid -> the people shards
+   holding their full discussion activity, so a profile page fetches
+   only that person's shards (base64 gzip JSONL), not all of them. */
+var PEOPLE_INDEX=null,PEOPLE_PROMISE=null,PEOPLE_SHARDS={},ACTIVITY=null,PROGRAM_IDS=null;
+function loadPeopleIndex(){
+ if(!PEOPLE_PROMISE)PEOPLE_PROMISE=loadJSON('data/'+((INDEX&&INDEX.people_index)||'index-people.json'))
+  .then(function(d){PEOPLE_INDEX=d.people||{};return PEOPLE_INDEX})
+  .catch(function(){PEOPLE_INDEX={};return PEOPLE_INDEX});
+ return PEOPLE_PROMISE}
+function peopleShard(name){
+ if(!PEOPLE_SHARDS[name])PEOPLE_SHARDS[name]=fetch('data/'+name).then(function(r){
+  if(!r.ok)throw new Error(name+' '+r.status);return r.text()}).then(function(t){
+  if(typeof DecompressionStream==='undefined')throw new Error('this browser cannot decompress the people shards');
+  var bin=atob(t.replace(/\s+/g,'')),bytes=new Uint8Array(bin.length);
+  for(var i=0;i<bin.length;i++)bytes[i]=bin.charCodeAt(i);
+  var stream=new Blob([bytes]).stream().pipeThrough(new DecompressionStream('gzip'));
+  return new Response(stream).text()}).then(function(text){
+  return text.split('\n').filter(Boolean).map(function(l){return JSON.parse(l)})});
+ return PEOPLE_SHARDS[name]}
+var KIND_LABEL={COMMENT:'Comment',QUESTION:'Question',ANSWER:'Answer',REPLY:'Reply'};
+function activityPostHTML(p){
+ var focus=p.focus||{},title=decodeEntities(focus.translatedTitle||'');
+ var where='';
+ if(title){
+  if(!PROGRAM_IDS){PROGRAM_IDS={};INDEX.programs.forEach(function(x){PROGRAM_IDS[String(x.id)]=1})}
+  if(focus.kind==='Scratchpad'&&focus.id&&PROGRAM_IDS[String(focus.id)])
+   where=' on <a href="#/program/'+esc(focus.id)+'">'+esc(title)+'</a>';
+  else if(p.focusUrl)where=' on <a href="https://www.khanacademy.org'+esc(p.focusUrl)+'">'+esc(title)+'</a> (original)';
+  else where=' on '+esc(title)}
+ return '<div class="post"><span class="badge kind">'+esc(KIND_LABEL[p._kind]||p._kind||'Post')+'</span>'+
+ '<span class="when">'+fmtDate(p.date)+'</span> <span class="badge">▲ '+fmtNum(p.sumVotesIncremented)+'</span>'+
+ (p.replyCount?' <span class="meta">'+fmtNum(p.replyCount)+' replies</span>':'')+
+ (where?'<span class="meta">'+where+'</span>':'')+
+ '<div class="txt">'+txt(p.content)+'</div></div>'}
+function renderActivity(){
+ var el=document.getElementById('activityList');if(!el||!ACTIVITY)return;
+ var list=ACTIVITY.filter==='ALL'?ACTIVITY.posts:ACTIVITY.posts.filter(function(p){return p._kind===ACTIVITY.filter});
+ var h=list.slice(0,ACTIVITY.shown).map(activityPostHTML).join('');
+ if(!list.length)h='<p class="meta">No archived posts of this kind.</p>';
+ h+='<p class="meta" style="text-align:center;margin-top:16px">Showing '+Math.min(ACTIVITY.shown,list.length)+' of '+fmtNum(list.length)+' posts</p>';
+ if(list.length>ACTIVITY.shown)h+='<button class="btn loadmore" onclick="moreActivity()">Load more posts</button>';
+ el.innerHTML=h;
+ var tabs=document.getElementById('activityTabs');
+ if(tabs)tabs.innerHTML=['ALL','COMMENT','QUESTION','ANSWER','REPLY'].map(function(k){
+  var n=k==='ALL'?ACTIVITY.posts.length:ACTIVITY.posts.filter(function(p){return p._kind===k}).length;
+  return '<button class="'+(ACTIVITY.filter===k?'on':'')+'" onclick="filterActivity(\''+k+'\')">'+
+   (k==='ALL'?'All':{COMMENT:'Comments',QUESTION:'Questions',ANSWER:'Answers',REPLY:'Replies'}[k])+' ('+fmtNum(n)+')</button>'}).join('')}
+function filterActivity(k){if(!ACTIVITY)return;ACTIVITY.filter=k;ACTIVITY.shown=100;renderActivity()}
+function moreActivity(){if(!ACTIVITY)return;ACTIVITY.shown+=100;renderActivity()}
+function loadActivity(kaid,entry){
+ var el=document.getElementById('activity');if(!el)return;
+ var counts=entry.c||{};
+ el.innerHTML='<h2>Discussion activity ('+fmtNum(counts.posts)+' posts archived)</h2>'+
+ '<p class="meta">'+fmtNum(counts.comment)+' comments · '+fmtNum(counts.question)+' questions · '+
+ fmtNum(counts.answer)+' answers · '+fmtNum(counts.reply)+' replies · '+fmtNum(counts.programs)+' programs found</p>'+
+ '<p class="meta" id="activityStatus">Loading discussion…</p><div class="tabs" id="activityTabs"></div><div id="activityList"></div>';
+ var names=entry.s||[],done=0,rows=[];
+ var chain=Promise.resolve();
+ names.forEach(function(name){chain=chain.then(function(){
+  var st=document.getElementById('activityStatus');
+  if(st)st.textContent='Loading discussion… shard '+(done+1)+' of '+names.length;
+  return peopleShard(name).then(function(rs){done++;
+   rs.forEach(function(r){if(r.kaid===kaid)rows.push(r)})})})});
+ chain.then(function(){
+  if(!document.getElementById('activityList'))return; /* navigated away */
+  var seen={},posts=[],stats=null;
+  rows.forEach(function(r){
+   if(r.statistics)stats=r.statistics;
+   var disc=r.discussion||{};
+   Object.keys(disc).forEach(function(kind){(disc[kind]||[]).forEach(function(p){
+    var key=p.key||(kind+'|'+p.date+'|'+p.content);
+    if(seen[key])return;seen[key]=1;p._kind=kind;posts.push(p)})})});
+  posts.sort(function(a,b){return Date.parse(b.date||0)-Date.parse(a.date||0)});
+  ACTIVITY={posts:posts,filter:'ALL',shown:100};
+  var st=document.getElementById('activityStatus');
+  if(st)st.textContent=fmtNum(posts.length)+' posts loaded, newest first'+
+   (stats&&stats.votes?' · '+fmtNum(stats.votes)+' votes received in total':'')+
+   (stats&&stats.projectanswers?' · '+fmtNum(stats.projectanswers)+' project-help answers (count only, text not yet archived)':'');
+  renderActivity();
+ }).catch(function(e){var st=document.getElementById('activityStatus');
+  if(st)st.textContent='Discussion activity could not be loaded ('+e.message+').'})}
 function profilePage(kaid){
  var meta=(INDEX.profiles||[]).filter(function(p){return p.kaid===kaid})[0];
  var mine=sortList(INDEX.programs.filter(function(p){return p.authorKaid===kaid}),'TOP');
- if(!meta&&!mine.length){setTitle('Profile not found');
+ ACTIVITY=null;
+ loadPeopleIndex().then(function(people){
+ var entry=people[kaid];
+ if(!meta&&!mine.length&&!entry){setTitle('Profile not found');
   document.getElementById('app').innerHTML='<div class="empty"><h1>Profile not found</h1><p>No archived profile with that ID.</p><p><a href="#/profiles">Browse profiles</a></p></div>';return}
- var name=decodeEntities((meta&&meta.nickname)||(mine[0]&&mine[0].authorNickname)||'Unknown profile');
+ var name=decodeEntities((meta&&meta.nickname)||(entry&&entry.n)||(mine[0]&&mine[0].authorNickname)||'Unknown profile');
  setTitle(name);shownCount=PAGE;
- document.getElementById('app').innerHTML='<h1>'+esc(name)+'</h1><p class="meta"><a href="https://www.khanacademy.org/profile/'+esc(kaid)+'/">Original Khan Academy profile</a></p><div id="prof"><p class="meta">Loading profile details…</p></div><h2>Programs ('+fmtNum(mine.length)+' indexed)</h2>'+
+ document.getElementById('app').innerHTML='<h1>'+esc(name)+'</h1><p class="meta"><a href="https://www.khanacademy.org/profile/'+esc(kaid)+'/">Original Khan Academy profile</a></p><div id="prof"><p class="meta">Loading profile details…</p></div><section class="discussion" id="activity">'+
+ (entry?'<p class="meta">Loading discussion activity…</p>':'<h2>Discussion activity</h2><p class="meta">Not archived yet — people expansion preserves the most active community members first, then everyone else.</p>')+
+ '</section><h2>Programs ('+fmtNum(mine.length)+' indexed)</h2>'+
  (mine.length?gridWithMore(mine,card,''):'<p class="meta">No indexed programs by this author.</p>');
+ if(entry)loadActivity(kaid,entry);
  Promise.all((INDEX.profile_shards&&INDEX.profile_shards.length?INDEX.profile_shards:['profiles.jsonl']).map(function(f){return shard(f)})).then(function(partRows){
   var rows=[].concat.apply([],partRows);var r=rows.filter(function(x){return x.kaid===kaid})[0];
   var el=document.getElementById('prof');if(!el)return;
@@ -242,7 +329,8 @@ function profilePage(kaid){
   try{var bc=typeof u.badgeCounts==='string'?JSON.parse(u.badgeCounts):u.badgeCounts;
    if(bc){var total=Object.keys(bc).reduce(function(s,k){return s+(bc[k]||0)},0);if(total)bits.push(fmtNum(total)+' badges')}}catch(e){}
   el.innerHTML=(bio?'<p>'+esc(bio)+'</p>':'<p class="meta">No bio archived.</p>')+(bits.length?'<p class="meta">'+bits.join(' · ')+'</p>':'');
- }).catch(function(){var el=document.getElementById('prof');if(el)el.innerHTML='<p class="meta">Profile details could not be loaded.</p>'})}
+ }).catch(function(){var el=document.getElementById('prof');if(el)el.innerHTML='<p class="meta">Profile details could not be loaded.</p>'});
+ })}
 function profilesPage(){setTitle('Profiles');shownCount=PAGE;
  document.getElementById('app').innerHTML='<h1>Profiles</h1>'+gridWithMore(INDEX.profiles||[],profileCard,'No profiles indexed yet.')}
 function normalize(s){return decodeEntities(s||'').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/[^a-z0-9]+/g,' ').trim()}
@@ -278,7 +366,7 @@ loadJSON('data/index.json').then(function(idx){
   idx.programs=[].concat.apply([],parts.slice(0,np));idx.profiles=[].concat.apply([],parts.slice(np));return idx;});
 }).then(function(idx){INDEX=idx;
  var c=idx.counts||{};
- document.getElementById('stats').textContent=fmtNum(idx.programs.length)+' programs indexed · '+fmtNum(c.programs_crawled)+' fully crawled · '+fmtNum(c.comments)+' comments · '+fmtNum((idx.profiles||[]).length)+' profiles'+(idx.generated_at?' · updated '+fmtDate(idx.generated_at):'');
+ document.getElementById('stats').textContent=fmtNum(idx.programs.length)+' programs indexed · '+fmtNum(c.programs_crawled)+' fully crawled · '+fmtNum(c.comments)+' comments · '+fmtNum(c.replies)+' replies · '+fmtNum((idx.profiles||[]).length)+' profiles'+(c.people_posts_found?' · '+fmtNum(c.people_posts_found)+' discussion posts from '+fmtNum(c.people_expanded)+' people fully archived':'')+(idx.generated_at?' · updated '+fmtDate(idx.generated_at):'');
  window.addEventListener('hashchange',route);route();
 }).catch(function(e){document.getElementById('app').innerHTML='<div class="empty">Archive index could not be loaded ('+esc(e.message)+').</div>'});
 </script></body></html>
