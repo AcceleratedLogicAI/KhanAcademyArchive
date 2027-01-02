@@ -9,6 +9,7 @@ Preserving Khan Academy's computer-programming community forever: every program 
 - Khan Academy has **~14 million scratchpads** (KA engineering blog). Literally every program+comment at a respectful ~3 req/s is **years** of crawling and terabytes — impossible before Feb 24, 2027, and beyond GitHub repo limits.
 - So: **comments-first priority**. Enumerate TOP → HOT → RECENT (100/page, cursor pagination), crawl full discussion for highest-vote programs first (where the community actually is), then work down. Every shard pushed is permanent; crawler is resumable (`state.sqlite3` cursors/done flags) so it keeps grinding.
 - **People expansion** (2027-01-02): everyone who made or commented on a crawled program enters a resumable people queue (authors by votes first, then commenters by activity — 29,574 people at first seed: 2,100 authors, 29,573 commenters). Each expanded person gets ALL their programs enumerated and queued for full crawl (`people_priority`, crawled via `programs --people-first`) and ALL their discussion activity (comments/questions/answers/replies) saved to `data/people-*.jsonl.gz.b64` shards (base64 gzip JSONL — push connector is UTF-8 only — append-only so each run pushes only new shards; readers dedupe by kaid, latest wins). This is one expansion level from the crawled set, re-seeded each run as new programs crawl; it grinds 40 people per 2-hour run, so the long tail takes a long time — priority order means the most active community members are preserved first.
+- **Gaps expansion** (2027-01-02): project-help questions + nested answers (author feed returns null for the answer type; answers fetched per question via FeedbackAnswers), public badges + full badge catalog + avatar/widgets/sanitized profile per person, video/article/talkthrough/project/interactive discussions (foci seeded from people posts + catalog, most-seen first), spin-off lists derived from each crawled program's origin (the spin-off listing query 400s on KA's backend for every origin shape tried; a probe runs each seed), contest entries (spin-offs of "Contest:" origins + official-project-spinoffs hotlist enumeration). Shards: `data/gaps-*.jsonl.gz.b64`. Deleted/private content is unreachable via the public API and cannot be saved.
 - Also archived separately: TMH's complete presence in `TMHKhanAcademyArchive` (3,447 posts, 634 own programs, 1,067 commented programs).
 
 ## Crawler
@@ -22,7 +23,11 @@ python3 scripts/crawler.py programs --limit 100 --people-first
 python3 scripts/crawler.py profiles --limit 500
 python3 scripts/build_index.py
 python3 scripts/split_shards.py
+python3 scripts/crawler.py foci --limit 3         # video/article/project discussions (20 posts/page cap)
+python3 scripts/crawler.py gaps-people --limit 40 # project-help + badges/avatar/widgets/profile
+python3 scripts/crawler.py official --pages 5     # official project/contest entries
 python3 scripts/split_people.py                   # after split_shards
+python3 scripts/split_gaps.py                     # after split_people
 python3 scripts/crawler.py stats
 ```
 Public KA GraphQL safelisted queries (`safelist-queries.json`, via bhavjitChauhan/khan-api safelist mirror), no login, rate-limited (KA_RATE env, default 3 req/s), exponential backoff on 429/5xx.

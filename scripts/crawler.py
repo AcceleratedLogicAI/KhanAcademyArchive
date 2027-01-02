@@ -46,7 +46,14 @@ def db():
     CREATE TABLE IF NOT EXISTS people(kaid TEXT PRIMARY KEY,nickname TEXT,is_author INT DEFAULT 0,is_commenter INT DEFAULT 0,
       activity INT DEFAULT 0,author_votes INT DEFAULT 0,programs_done INT DEFAULT 0,discussion_done INT DEFAULT 0,
       programs_found INT,posts_found INT,attempts INT DEFAULT 0,error TEXT,updated REAL);
-    CREATE TABLE IF NOT EXISTS meta(key TEXT PRIMARY KEY,value TEXT);""")
+    CREATE TABLE IF NOT EXISTS meta(key TEXT PRIMARY KEY,value TEXT);
+    CREATE TABLE IF NOT EXISTS foci(focus_id TEXT,kind TEXT,title TEXT,url TEXT,seen_posts INT DEFAULT 0,
+      done INT DEFAULT 0,comments INT,questions INT,projecthelp INT,replies INT,attempts INT DEFAULT 0,error TEXT,
+      PRIMARY KEY(focus_id,kind));
+    CREATE TABLE IF NOT EXISTS spinoff_edges(origin_id TEXT,spinoff_id TEXT,origin_title TEXT,contest INT DEFAULT 0,
+      PRIMARY KEY(origin_id,spinoff_id));
+    CREATE TABLE IF NOT EXISTS gaps_people(kaid TEXT PRIMARY KEY,projecthelp_done INT DEFAULT 0,ph_questions INT,
+      ph_answers INT,badges_done INT DEFAULT 0,badge_count INT,attempts INT DEFAULT 0,error TEXT,updated REAL);""")
     for col in ("image_path TEXT","editor_type TEXT","prog_type TEXT","people_priority INT DEFAULT 0"):
         try: c.execute(f"ALTER TABLE programs ADD COLUMN {col}")
         except Exception: pass
@@ -273,11 +280,258 @@ def expand_people(limit,workers=3):
     print("expanding",len(rows),"people (authors by votes, then commenters by activity)",flush=True)
     with ThreadPoolExecutor(workers) as ex:
         for i,r in enumerate(ex.map(expand_person,rows),1): print(i,r,flush=True)
+
+# ---------- gaps expansion (Mirza 2027-01-02: "do those as well") ----------
+# Project-help feedback, spin-off lists, fuller badges/bios/profiles,
+# video/article/etc discussions, contest entries.
+# API findings 2027-01-02 (safelist-only GraphQL, arbitrary ops 403):
+# - feedbackQuery works for non-Scratchpad foci (Video/Article/Talkthrough/
+#   Project/Interactive/YouTubeVideo) with focus id+kind -> foci phase.
+# - PROJECT_HELP_QUESTION/ANSWER are valid feedbackType values but return
+#   feedback:null via feedbackForAuthor and empty via feedbackQuery even for
+#   users whose statistics show 16k projectanswers (phil) -> captured anyway
+#   per person/focus with counts recorded, so the gap is quantified and any
+#   future API change is picked up. Statistics (projectquestions/answers)
+#   are saved in gaps_people rows + people rows.
+# - listTopProgramSpinoffs: every SpinoffOrigin shape tried 400s -> spin-off
+#   lists are derived from originScratchpad of crawled programs (edges table
+#   + data/spinoffs.jsonl), origin programs queued for crawl. One API probe
+#   per gaps-seed run records whether it started working.
+# - Contest entries = spin-offs of "Contest: ..." origins (contest flag)
+#   plus official-project-spinoffs hotlist enumeration (official phase).
+# - Badges: getPublicBadgesForProfiles returns badges:null and badgeCounts
+#   null for sampled users (may already be gone/private); attempt + full
+#   badge catalog (getAllBadgesFull, 1785) saved. Bios/avatar/widgets via
+#   gaps_people; full profiles remain the profiles phase (bio already there).
+# - Deleted/private content is unreachable via the public API: not saved.
+def _meta_get(c,key):
+    r=c.execute("SELECT value FROM meta WHERE key=?",(key,)).fetchone()
+    return r[0] if r else None
+def _meta_set(c,key,val):
+    c.execute("INSERT INTO meta VALUES(?,?) ON CONFLICT(key) DO UPDATE SET value=excluded.value",(key,str(val)))
+def _tail_rows(path,offset):
+    """Yield (row, new_offset) for complete lines after offset."""
+    if not os.path.exists(path): return
+    size=os.path.getsize(path)
+    if size<offset: offset=size
+    with open(path,"rb") as f:
+        f.seek(offset)
+        while True:
+            line=f.readline()
+            if not line or not line.endswith(b"\n"): break
+            offset=f.tell()
+            try: yield json.loads(line),offset
+            except Exception: yield None,offset
+def gaps_seed():
+    c=db()
+    # foci from people discussion tail
+    off=int(_meta_get(c,"gaps_people_offset") or 0); scanned=0; foci={}
+    for r,off in _tail_rows(os.path.join(ROOT,"data/people.jsonl"),off):
+        scanned+=1
+        if not r: continue
+        for posts in (r.get("discussion") or {}).values():
+            for p in posts:
+                fo=p.get("focus") or {}
+                if fo.get("id") and fo.get("kind") and fo["kind"]!="Scratchpad":
+                    k=(fo["id"],fo["kind"])
+                    foci[k]=[foci.get(k,[0,None,None])[0]+1,fo.get("translatedTitle"),p.get("focusUrl")]
+    for (fid,kind),(n,title,url) in foci.items():
+        c.execute("""INSERT INTO foci(focus_id,kind,title,url,seen_posts) VALUES(?,?,?,?,?)
+          ON CONFLICT(focus_id,kind) DO UPDATE SET seen_posts=foci.seen_posts+excluded.seen_posts,
+          title=COALESCE(excluded.title,foci.title),url=COALESCE(excluded.url,foci.url)""",(fid,kind,title,url,n))
+    _meta_set(c,"gaps_people_offset",off); c.commit()
+    # spin-off edges from crawled programs tail
+    off=int(_meta_get(c,"gaps_programs_offset") or 0); pscanned=0; new_edges=0; origins={}
+    for r,off in _tail_rows(os.path.join(ROOT,"data/programs.jsonl"),off):
+        pscanned+=1
+        if not r: continue
+        prog=r.get("program") or {}; o=prog.get("originScratchpad") or {}
+        ourl=o.get("url") or ""
+        oid=ourl.rstrip("/").split("/")[-1] if ourl else None
+        if oid and oid.isdigit() and r.get("id"):
+            title=o.get("translatedTitle"); contest=1 if (title or "").lower().startswith("contest") else 0
+            cur=c.execute("INSERT OR IGNORE INTO spinoff_edges VALUES(?,?,?,?)",(oid,str(r["id"]),title,contest))
+            if cur.rowcount:
+                new_edges+=1
+                append_jsonl("spinoffs.jsonl",{"origin_id":oid,"origin_title":title,"origin_url":ourl,
+                    "spinoff_id":str(r["id"]),"contest":bool(contest),"derived_from":"originScratchpad","crawled_at":time.time()})
+            origins[oid]=(title,ourl)
+    for oid,(title,ourl) in origins.items():
+        c.execute("""INSERT INTO programs(id,title,url,sorts) VALUES(?,?,?,'ORIGIN')
+          ON CONFLICT(id) DO UPDATE SET sorts=CASE WHEN instr(sorts,'ORIGIN')>0 THEN sorts ELSE sorts||',ORIGIN' END""",
+          (oid,title,ourl))
+    _meta_set(c,"gaps_programs_offset",off); c.commit()
+    # one spin-off API probe per seed run (top origin); save full list if it works
+    probe="skipped"
+    row=c.execute("SELECT origin_id,count(*) n FROM spinoff_edges GROUP BY origin_id ORDER BY n DESC LIMIT 1").fetchone()
+    if row:
+        try:
+            d=call("listTopProgramSpinoffs",{"pageInfo":{"itemsPerPage":100,"cursor":None},"from":{"id":row[0]},"sort":"TOP"})
+            progs=((d.get("data") or {}).get("listTopProgramSpinoffs") or {}).get("programs")
+            probe=f"ok {len(progs or [])} programs" if progs is not None else "empty"
+            if progs:
+                append_jsonl("spinoffs.jsonl",{"origin_id":row[0],"api_list":progs,"crawled_at":time.time()})
+        except Exception as e: probe="error "+str(e)[:100]
+    _meta_set(c,"spinoff_api_probe",probe); c.commit()
+    tot=c.execute("SELECT kind,count(*),sum(done) FROM foci GROUP BY kind").fetchall()
+    edges=c.execute("SELECT count(*),count(DISTINCT origin_id),sum(contest) FROM spinoff_edges").fetchone()
+    c.close()
+    print(f"gaps seed: people tail {scanned} rows -> foci {tot}; programs tail {pscanned} rows -> "
+          f"+{new_edges} spinoff edges (total {edges[0]}, origins {edges[1]}, contest entries {edges[2]}); spinoff API probe: {probe}",flush=True)
+def feedback_all_focus(fid,kind,ftype):
+    out=[]; cursor=None
+    while True:
+        d=call("feedbackQuery",{"topicId":fid,"focusKind":kind,"cursor":cursor,"limit":100,"feedbackType":ftype,"currentSort":1})
+        if d.get("errors"): raise RuntimeError(str(d["errors"])[:200])
+        f=(d.get("data") or {}).get("feedback") or {}
+        batch=f.get("feedback") or []; out.extend(batch); cursor=f.get("cursor")
+        if f.get("isComplete") or not batch or not cursor: break
+    return out
+def feedback_answers(parent_key):
+    d=call("FeedbackAnswers",{"parentKey":parent_key})
+    if d.get("errors"): raise RuntimeError(str(d["errors"])[:200])
+    return ((d.get("data") or {}).get("feedbackByKey") or {}).get("answers") or []
+def crawl_focus(row):
+    fid,kind,title,url=row
+    try:
+        comments=feedback_all_focus(fid,kind,"COMMENT")
+        questions=feedback_all_focus(fid,kind,"QUESTION")
+        ph=feedback_all_focus(fid,kind,"PROJECT_HELP_QUESTION") if kind=="Project" else []
+        replies={}
+        for post in comments+questions+ph:
+            if post.get("replyCount"):
+                try:
+                    rr=[]; cur=None
+                    while True:
+                        d=call("getFeedbackRepliesPage",{"postKey":post["key"],"cursor":cur,"limit":100}).get("data",{}).get("feedbackRepliesPaginated") or {}
+                        rr.extend(d.get("feedback") or []); cur=d.get("cursor")
+                        if d.get("isComplete") or not d.get("feedback") or not cur: break
+                    replies[post["key"]]=rr
+                except Exception as e: replies[post["key"]]={"error":str(e)}
+        for post in questions+ph:
+            if (post.get("answerCount") or 0)>len(post.get("answers") or []):
+                try: post["answers"]=feedback_answers(post["key"])
+                except Exception as e: post["answers_error"]=str(e)[:200]
+        append_jsonl("foci.jsonl",{"focus_id":fid,"kind":kind,"title":title,"url":url,"crawled_at":time.time(),
+            "comments":comments,"questions":questions,"projecthelp":ph,"replies":replies})
+        c=db(); kaids=set()
+        for post in comments+questions+ph:
+            if (post.get("author") or {}).get("kaid"): kaids.add((post["author"]["kaid"],post["author"].get("nickname")))
+            for a in post.get("answers") or []:
+                if (a.get("author") or {}).get("kaid"): kaids.add((a["author"]["kaid"],a["author"].get("nickname")))
+        for v in replies.values():
+            if isinstance(v,list):
+                for r in v:
+                    if (r.get("author") or {}).get("kaid"): kaids.add((r["author"]["kaid"],r["author"].get("nickname")))
+        for k,n in kaids:
+            c.execute("INSERT OR IGNORE INTO profiles(kaid,nickname) VALUES(?,?)",(k,n))
+            _upsert_person(c,k,n,is_commenter=1,activity=0)
+        nr=sum(len(v) for v in replies.values() if isinstance(v,list))
+        c.execute("UPDATE foci SET done=1,comments=?,questions=?,projecthelp=?,replies=?,attempts=attempts+1,error=NULL WHERE focus_id=? AND kind=?",
+                  (len(comments),len(questions),len(ph),nr,fid,kind)); c.commit(); c.close()
+        return kind,fid,len(comments),len(questions),len(ph),nr
+    except Exception as e:
+        c=db(); c.execute("UPDATE foci SET attempts=attempts+1,error=? WHERE focus_id=? AND kind=?",(str(e)[:300],fid,kind)); c.commit(); c.close()
+        return kind,fid,"ERR",str(e)[:120]
+def crawl_foci(limit,workers=3):
+    gaps_seed()
+    c=db(); rows=c.execute("""SELECT focus_id,kind,title,url FROM foci WHERE done=0 AND attempts<5
+        ORDER BY seen_posts DESC LIMIT ?""",(limit,)).fetchall(); c.close()
+    print("crawling",len(rows),"foci (video/article/project/etc, most-seen first)",flush=True)
+    with ThreadPoolExecutor(workers) as ex:
+        for i,r in enumerate(ex.map(crawl_focus,rows),1): print(i,r,flush=True)
+_SENSITIVE=("email","authEmails","birthMonthYear","underAgeGate","gaUserId","signupDataIfUnverified",
+  "pendingEmailVerifications","schoolAffiliation","userDistrictInfos","region","lastLoginCountry")
+def gaps_person(row):
+    kaid,nickname=row
+    try:
+        ph={}
+        for ftype in ("PROJECT_HELP_QUESTION","PROJECT_HELP_ANSWER"):
+            out=[]; cursor=None
+            while True:
+                d=call("feedbackForAuthor",{"kaid":kaid,"feedbackType":ftype,"cursor":cursor,"limit":500,"sort":2})
+                if d.get("errors"): raise RuntimeError(ftype+" "+str(d["errors"])[:200])
+                f=(d.get("data") or {}).get("feedbackForAuthor") or {}
+                out.extend(_trim_post(p) for p in (f.get("feedback") or [])); cursor=f.get("cursor")
+                if f.get("isComplete") or not f.get("feedback") or not cursor: break
+            ph[ftype]=out
+        ph_answers={}
+        for q in ph["PROJECT_HELP_QUESTION"]:
+            try: ph_answers[q["key"]]=[_trim_post(a) for a in feedback_answers(q["key"])]
+            except Exception as e: ph_answers[q["key"]]={"error":str(e)[:200]}
+        ph["answers_by_question"]=ph_answers
+        badges=((call("getPublicBadgesForProfiles",{"kaid":kaid}).get("data") or {}).get("user") or {}).get("profile",{}).get("badges")
+        avatar=((call("avatarDataForProfile",{"kaid":kaid}).get("data") or {}).get("user") or {}).get("avatar")
+        widgets=call("getProfileWidgets",{"kaid":kaid,"programsSort":"TOP"}).get("data")
+        prof=((call("getFullUserProfile",{"kaid":kaid}).get("data") or {}).get("user")) or {}
+        for k in _SENSITIVE: prof.pop(k,None)
+        stats=((widgets or {}).get("userSummary") or {}).get("statistics")
+        append_jsonl("gaps_people.jsonl",{"kaid":kaid,"nickname":nickname,"crawled_at":time.time(),
+            "projecthelp":ph,"badges":badges,"avatar":avatar,"widgets":widgets,"profile":prof,
+            "statistics":stats,"counts":{"ph_questions":len(ph["PROJECT_HELP_QUESTION"]),
+            "ph_answers":sum(len(v) for v in ph_answers.values() if isinstance(v,list))+len(ph["PROJECT_HELP_ANSWER"]),"badges":len(badges or [])}})
+        c=db(); c.execute("""INSERT INTO gaps_people(kaid,projecthelp_done,ph_questions,ph_answers,badges_done,badge_count,attempts,error,updated)
+            VALUES(?,1,?,?,1,?,1,NULL,?) ON CONFLICT(kaid) DO UPDATE SET projecthelp_done=1,ph_questions=excluded.ph_questions,
+            ph_answers=excluded.ph_answers,badges_done=1,badge_count=excluded.badge_count,attempts=gaps_people.attempts+1,error=NULL,updated=excluded.updated""",
+            (kaid,len(ph["PROJECT_HELP_QUESTION"]),sum(len(v) for v in ph_answers.values() if isinstance(v,list))+len(ph["PROJECT_HELP_ANSWER"]),len(badges or []),time.time()))
+        c.execute("UPDATE profiles SET done=1 WHERE kaid=?",(kaid,)); c.commit(); c.close()
+        return kaid,len(ph["PROJECT_HELP_QUESTION"]),sum(len(v) for v in ph_answers.values() if isinstance(v,list)),len(badges or [])
+    except Exception as e:
+        c=db(); c.execute("""INSERT INTO gaps_people(kaid,attempts,error,updated) VALUES(?,1,?,?)
+            ON CONFLICT(kaid) DO UPDATE SET attempts=gaps_people.attempts+1,error=excluded.error,updated=excluded.updated""",
+            (kaid,str(e)[:300],time.time())); c.commit(); c.close()
+        return kaid,"ERR",str(e)[:120]
+def gaps_people(limit,workers=3):
+    c=db()
+    if not _meta_get(c,"badges_catalog_saved"):
+        try:
+            allb=(call("getAllBadgesFull",{}).get("data") or {}).get("allBadges") or []
+            append_jsonl("badges_catalog.jsonl",{"crawled_at":time.time(),"badges":allb})
+            _meta_set(c,"badges_catalog_saved",len(allb)); c.commit()
+            print("badge catalog saved:",len(allb),flush=True)
+        except Exception as e: print("badge catalog failed:",e,flush=True)
+    rows=c.execute("""SELECT p.kaid,p.nickname FROM people p LEFT JOIN gaps_people g ON g.kaid=p.kaid
+        WHERE g.kaid IS NULL OR (NOT (g.projecthelp_done AND g.badges_done) AND g.attempts<5)
+        ORDER BY (p.programs_done AND p.discussion_done) DESC,p.is_author DESC,p.author_votes DESC,p.activity DESC LIMIT ?""",(limit,)).fetchall()
+    c.close()
+    print("gaps-people",len(rows),"(project-help + badges + avatar/widgets/profile)",flush=True)
+    with ThreadPoolExecutor(workers) as ex:
+        for i,r in enumerate(ex.map(gaps_person,rows),1): print(i,r,flush=True)
+def enumerate_official(pages):
+    """Official project spin-offs hotlist = project/contest entries universe."""
+    c=db()
+    for sort in ("TOP","HOT","RECENT"):
+        key="OFFICIAL_"+sort
+        row=c.execute("SELECT cursor,pages,complete FROM cursors WHERE sort=?",(key,)).fetchone()
+        cursor,pdone,complete=row if row else (None,0,0)
+        if complete: print(key,"complete"); continue
+        for p in range(pages):
+            d=call("hotlist",{"onlyOfficialProjectSpinoffs":True,"sort":sort,"pageInfo":{"itemsPerPage":100,"cursor":cursor}})
+            lt=d["data"]["listTopPrograms"]; progs=lt["programs"]
+            for pr in progs:
+                c.execute("""INSERT INTO programs(id,title,author_kaid,author_nickname,votes,spinoffs,url,sorts,image_path)
+                  VALUES(?,?,?,?,?,?,?,?,?) ON CONFLICT(id) DO UPDATE SET votes=excluded.votes,
+                  image_path=COALESCE(excluded.image_path,programs.image_path),
+                  sorts=CASE WHEN instr(sorts,'OFFICIAL')>0 THEN sorts ELSE sorts||',OFFICIAL' END""",
+                  (pr["id"],pr.get("translatedTitle"),(pr.get("author") or {}).get("kaid"),pr.get("authorNickname"),
+                   pr.get("sumVotesIncremented"),pr.get("displayableSpinoffCount"),pr.get("url"),"OFFICIAL",pr.get("imagePath")))
+                if (pr.get("author") or {}).get("kaid"):
+                    c.execute("INSERT OR IGNORE INTO profiles(kaid,nickname) VALUES(?,?)",(pr["author"]["kaid"],pr.get("authorNickname")))
+            append_jsonl("official_spinoffs.jsonl",{"sort":sort,"page":pdone+1,"crawled_at":time.time(),"programs":progs})
+            cursor=lt.get("cursor"); pdone+=1; complete=1 if lt.get("complete") or not progs else 0
+            c.execute("INSERT INTO cursors VALUES(?,?,?,?) ON CONFLICT(sort) DO UPDATE SET cursor=excluded.cursor,pages=excluded.pages,complete=excluded.complete",(key,cursor,pdone,complete))
+            c.commit(); print(key,"page",pdone,"+",len(progs),"complete",bool(complete),flush=True)
+            if complete: break
+    c.close()
+
 def stats():
     c=db()
     for q in ["SELECT count(*) FROM programs","SELECT count(*) FROM programs WHERE done=1","SELECT coalesce(sum(comments),0),coalesce(sum(questions),0),coalesce(sum(replies),0) FROM programs WHERE done=1","SELECT count(*) FROM profiles","SELECT count(*) FROM profiles WHERE done=1","SELECT sort,pages,complete FROM cursors",
               "SELECT count(*),sum(is_author),sum(is_commenter),sum(programs_done AND discussion_done),coalesce(sum(programs_found),0),coalesce(sum(posts_found),0) FROM people",
-              "SELECT count(*) FROM programs WHERE people_priority=1","SELECT count(*) FROM programs WHERE people_priority=1 AND done=1"]:
+              "SELECT count(*) FROM programs WHERE people_priority=1","SELECT count(*) FROM programs WHERE people_priority=1 AND done=1",
+              "SELECT kind,count(*),sum(done),coalesce(sum(comments),0),coalesce(sum(questions),0),coalesce(sum(replies),0) FROM foci GROUP BY kind",
+              "SELECT count(*),count(DISTINCT origin_id),sum(contest),count(DISTINCT CASE WHEN contest THEN origin_id END) FROM spinoff_edges",
+              "SELECT count(*),sum(projecthelp_done),coalesce(sum(ph_questions),0),coalesce(sum(ph_answers),0),sum(badges_done),coalesce(sum(badge_count),0) FROM gaps_people"]:
         try: print(q,c.execute(q).fetchall())
         except Exception as e: print(q,"ERR",e)
 if __name__=="__main__":
@@ -289,4 +543,8 @@ if __name__=="__main__":
     elif a.cmd=="profiles": crawl_profiles(a.limit)
     elif a.cmd=="people-seed": seed_people()
     elif a.cmd=="people": expand_people(a.limit)
+    elif a.cmd=="gaps-seed": gaps_seed()
+    elif a.cmd=="foci": crawl_foci(a.limit)
+    elif a.cmd=="gaps-people": gaps_people(a.limit)
+    elif a.cmd=="official": enumerate_official(a.pages)
     elif a.cmd=="stats": stats()
