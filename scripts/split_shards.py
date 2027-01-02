@@ -31,13 +31,16 @@ idx=json.load(open(os.path.join(ROOT,"site/data/index.json")))
 meta={}
 for r in rows:
     prog=r.get("program") or {}
-    if prog: meta[str(r["id"])]=(prog.get("imagePath"),(prog.get("revision") or {}).get("editorType"),prog.get("userAuthoredContentType"))
+    if prog: meta[str(r["id"])]=(prog.get("imagePath"),(prog.get("revision") or {}).get("editorType"),prog.get("userAuthoredContentType"),prog.get("created"),prog.get("sumVotesIncremented"),prog.get("spinoffCount"))
 for p in idx["programs"]:
     m=meta.get(str(p["id"]))
     if m:
         if m[0]: p["imagePath"]=m[0]
         if m[1]: p["editorType"]=m[1]
         if m[2]: p["type"]=m[2]
+        if len(m)>3 and m[3]: p["created"]=m[3]
+        if len(m)>4 and m[4] is not None: p["votes"]=m[4]
+        if len(m)>5 and m[5] is not None: p["spinoffs"]=m[5]
     sh=sorted(set(shard_of.get(str(p["id"]),[]))); p["shard"]=sh[0] if sh else "programs-0001.jsonl"; p["shards"]=sh
 # Split the site index into <1.28MB parts so each part packs with a ~3.2MB
 # program shard under the 4.5MB push cap (fewer approvals). A single index.json outgrew the

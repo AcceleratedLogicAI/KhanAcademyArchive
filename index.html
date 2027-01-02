@@ -3,94 +3,141 @@
 <title>Khan Academy Archive — Programs, Comments, Profiles Preserved</title>
 <style>
 *{box-sizing:border-box}body{margin:0;font-family:Lato,"Helvetica Neue",Arial,sans-serif;color:#21242c;background:#fff}
-header{background:#0a2a5e;color:#fff;padding:0 20px;height:60px;display:flex;align-items:center;gap:24px;position:sticky;top:0;z-index:9}
+header{background:#0a2a5e;color:#fff;padding:8px 20px;min-height:60px;display:flex;align-items:center;gap:16px 24px;position:sticky;top:0;z-index:9;flex-wrap:wrap}
 .logo{font-weight:900;font-size:20px;letter-spacing:.02em}.logo span{color:#14bf96}
 nav a{color:#fff;text-decoration:none;font-weight:700;font-size:14px;margin-right:18px}
-.search{margin-left:auto}.search input{padding:8px 12px;border-radius:4px;border:0;width:260px;font-size:14px}
+.search{margin-left:auto}.search input{padding:8px 12px;border-radius:4px;border:0;width:min(260px,70vw);font-size:14px}
 .hero{background:#f7f8fa;border-bottom:1px solid #d6d8da;padding:28px 20px}
 .hero h1{margin:0 0 6px;font-size:32px;color:#0a2a5e}.hero p{margin:0;color:#5f6167;max-width:820px;line-height:1.5}
-main{max-width:1180px;margin:0 auto;padding:24px 20px 60px}
-.tabs{display:flex;gap:8px;margin:10px 0 20px}.tabs button{border:1px solid #1865f2;background:#fff;color:#1865f2;padding:8px 16px;border-radius:4px;font-weight:700;cursor:pointer}
-.tabs button.on{background:#1865f2;color:#fff}
+main{max-width:1180px;overflow-wrap:anywhere;margin:0 auto;padding:24px 20px 60px}
+.tabs{display:flex;gap:8px;margin:10px 0 20px;flex-wrap:wrap}.tabs button,.btn{border:1px solid #1865f2;background:#fff;color:#1865f2;padding:8px 16px;border-radius:4px;font-weight:700;cursor:pointer;font-size:14px}
+.tabs button.on,.btn.primary{background:#1865f2;color:#fff}
 .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(240px,1fr));gap:18px}
 .card{border:1px solid #d6d8da;border-radius:6px;overflow:hidden;background:#fff}.card img{width:100%;height:150px;object-fit:cover;background:#eef0f2;display:block}
 .card .b{padding:12px}.card h3{margin:0 0 6px;font-size:16px}.card h3 a{color:#1865f2;text-decoration:none}
 .meta{font-size:13px;color:#5f6167}.votes{color:#0a2a5e;font-weight:900}
-.program-head h1{color:#0a2a5e;margin-bottom:4px}
-.split{display:grid;grid-template-columns:1fr 1fr;gap:0;border:1px solid #d6d8da;border-radius:6px;overflow:hidden}
+.program-head h1{color:#0a2a5e;margin-bottom:4px;overflow-wrap:anywhere}
+.split>*{min-width:0}.split{display:grid;grid-template-columns:1fr 1fr;gap:0;border:1px solid #d6d8da;border-radius:6px;overflow:hidden}
 @media(max-width:800px){.split{grid-template-columns:1fr}}
-pre.code{margin:0;padding:16px;background:#f7f8fa;overflow:auto;height:520px;font-size:13px;line-height:1.45;white-space:pre-wrap}
-iframe.run{width:100%;height:520px;border:0;background:#fff}
+textarea.code{margin:0;padding:16px;background:#f7f8fa;overflow:auto;height:520px;font-size:13px;line-height:1.45;white-space:pre;border:0;resize:vertical;width:100%;font-family:ui-monospace,Menlo,Consolas,monospace;color:#21242c}
+iframe.run{width:100%;height:520px;border:0;background:#fff;display:block}
+.toolbar{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin:14px 0 10px}
+.toolbar select{padding:8px;border:1px solid #d6d8da;border-radius:4px;font-size:14px;max-width:100%}
 .discussion{margin-top:32px}.post{border-top:1px solid #d6d8da;padding:14px 0}
 .post .who{font-weight:900}.post .who a{color:#1865f2;text-decoration:none}
-.post .when{color:#5f6167;font-size:13px;margin-left:8px}.post .txt{white-space:pre-wrap;line-height:1.55;margin:6px 0}
+.post .when{color:#5f6167;font-size:13px;margin-left:8px}.post .txt{white-space:pre-wrap;line-height:1.55;margin:6px 0;overflow-wrap:anywhere}
 .reply{margin-left:36px;border-left:3px solid #e3e5e6;padding-left:14px}
-.badge{background:#14bf96;color:#fff;border-radius:10px;padding:1px 8px;font-size:12px;font-weight:700}
+@media(max-width:600px){.reply{margin-left:14px}}
+.badge{background:#14bf96;color:#fff;border-radius:10px;padding:1px 8px;font-size:12px;font-weight:700;white-space:nowrap}
+.badge.kind{background:#e3e5e6;color:#21242c}
 footer{border-top:1px solid #d6d8da;padding:24px 20px;color:#5f6167;font-size:13px;text-align:center}
-.empty{padding:40px;text-align:center;color:#5f6167}
+.empty{padding:40px;text-align:center;color:#5f6167;line-height:1.6}
+.loadmore{display:block;margin:24px auto}
 </style></head><body>
 <header><div class="logo">Khan Academy <span>Archive</span></div>
 <nav><a href="#/">Hotlist</a><a href="#/programs">Programs</a><a href="#/profiles">Profiles</a></nav>
-<div class="search"><input id="q" placeholder="Search programs, people…"></div></header>
-<div class="hero"><h1>Everything, preserved forever.</h1>
-<p>Programs, code, votes, comments, replies and profiles from Khan Academy's computer-programming community — archived before social features shut down (read-only Jan 6, 2027; discussions deleted Feb 24, 2027). Click any program: code, run it, votes, full discussion with timestamps and profile links.</p>
+<div class="search"><input id="q" placeholder="Search programs, people…" aria-label="Search programs and people"></div></header>
+<div class="hero" id="hero"><h1>Everything, preserved forever.</h1>
+<p>Programs, code, votes, comments, replies and profiles from Khan Academy's computer-programming community — archived before social features shut down (read-only Jan 6, 2027; discussions deleted Feb 24, 2027). Click any program: edit and run the code, see votes and the full discussion with timestamps and profile links.</p>
 <p id="stats" class="meta"></p></div>
 <main id="app"><div class="empty">Loading archive…</div></main>
 <footer>Preservation archive of public Khan Academy community content. Not affiliated with Khan Academy. Original program links point to khanacademy.org.</footer>
 <script>
-var INDEX=null,SHARDS={};
+var INDEX=null,SHARDS={},PAGE=300,shownCount=PAGE,currentList=null,currentRender=null;
+var BASE_TITLE='Khan Academy Archive';
 function esc(s){return String(s==null?'':s).replace(/[&<>"']/g,function(c){return{'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]})}
-function fmtDate(d){if(!d)return'';var t=new Date(d);return isNaN(t)?esc(d):t.toLocaleString()}
+var _ta=document.createElement('textarea');
+function decodeEntities(s){if(s==null)return'';s=String(s);if(s.indexOf('&')<0)return s;_ta.innerHTML=s;return _ta.value}
+function txt(s){return esc(decodeEntities(s))}
+function fmtDate(d){if(!d)return'';var t=new Date(d);if(isNaN(t))return'';return t.toLocaleString(undefined,{month:'short',day:'numeric',year:'numeric',hour:'numeric',minute:'2-digit'})}
+function fmtNum(n){return Number(n||0).toLocaleString()}
+function setTitle(t){document.title=t?t+' — '+BASE_TITLE:BASE_TITLE+' — Programs, Comments, Profiles Preserved'}
 function loadJSON(u){return fetch(u).then(function(r){if(!r.ok)throw new Error(u+' '+r.status);return r.json()})}
-function shard(name){if(!SHARDS[name])SHARDS[name]=fetch('data/'+name).then(function(r){return r.text()}).then(function(t){return t.trim().split('\n').filter(Boolean).map(function(l){return JSON.parse(l)})});return SHARDS[name]}
+function shard(name){if(!SHARDS[name])SHARDS[name]=fetch('data/'+name).then(function(r){if(!r.ok)throw new Error(name+' '+r.status);return r.text()}).then(function(t){return t.trim().split('\n').filter(Boolean).map(function(l){return JSON.parse(l)})});return SHARDS[name]}
 function thumbPlaceholder(title,id){var h=0,str=String(id||title||'');for(var i=0;i<str.length;i++)h=(h*31+str.charCodeAt(i))%360;
- var initials=String(title||'?').replace(/[^A-Za-z0-9 ]/g,'').split(/\s+/).filter(Boolean).slice(0,2).map(function(w){return w[0].toUpperCase()}).join('')||'?';
+ var initials=decodeEntities(title||'?').replace(/[^A-Za-z0-9 ]/g,'').split(/\s+/).filter(Boolean).slice(0,2).map(function(w){return w[0].toUpperCase()}).join('')||'?';
  var svg='<svg xmlns="http://www.w3.org/2000/svg" width="400" height="250"><defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="hsl('+h+',65%,45%)"/><stop offset="1" stop-color="hsl('+((h+60)%360)+',70%,30%)"/></linearGradient></defs><rect width="400" height="250" fill="url(#g)"/><circle cx="330" cy="45" r="70" fill="rgba(255,255,255,.18)"/><circle cx="60" cy="220" r="90" fill="rgba(0,0,0,.15)"/><text x="200" y="145" font-family="Arial,sans-serif" font-size="84" font-weight="bold" fill="rgba(255,255,255,.92)" text-anchor="middle">'+initials+'</text></svg>';
  return 'data:image/svg+xml;charset=utf-8,'+encodeURIComponent(svg)}
-function thumbErr(img){img.onerror=null;img.src=thumbPlaceholder(img.getAttribute('data-title'),img.getAttribute('data-id'))}
-function card(p){var thumb=p.imagePath?'<img loading="lazy" referrerpolicy="no-referrer" src="https://www.khanacademy.org'+esc(p.imagePath)+'" data-title="'+esc(p.title||'')+'" data-id="'+esc(p.id)+'" onerror="thumbErr(this)" alt="">':'<img loading="lazy" src="'+thumbPlaceholder(p.title,p.id)+'" alt="">';
+function thumbErr(img){img.onerror=null;img.onload=null;img.src=thumbPlaceholder(img.getAttribute('data-title'),img.getAttribute('data-id'))}
+function thumbCheck(img){if(img.naturalWidth&&img.naturalWidth<8)thumbErr(img)}
+function card(p){var title=decodeEntities(p.title||'Untitled');
+ var thumb=p.imagePath?'<img loading="lazy" referrerpolicy="no-referrer" src="https://www.khanacademy.org'+esc(p.imagePath)+'" data-title="'+esc(title)+'" data-id="'+esc(p.id)+'" onerror="thumbErr(this)" onload="thumbCheck(this)" alt="">':'<img loading="lazy" src="'+thumbPlaceholder(title,p.id)+'" alt="">';
  return '<div class="card">'+thumb+
- '<div class="b"><h3><a href="#/program/'+esc(p.id)+'">'+esc(p.title||'Untitled')+'</a></h3>'+
- '<div class="meta">by <a href="#/profile/'+esc(p.authorKaid||'')+'">'+esc(p.authorNickname||'unknown')+'</a></div>'+
- '<div class="meta"><span class="votes">▲ '+esc(p.votes||0)+' votes</span> · '+esc(p.spinoffs||0)+' spin-offs'+(p.comments!=null?' · '+p.comments+' comments':'')+(p.editorType?' · '+esc(p.editorType):'')+'</div></div></div>'}
-function home(sort){sort=sort||'TOP';var list=INDEX.programs.filter(function(p){return (p.sorts||'').indexOf(sort)>=0});
- if(sort==='ALL')list=INDEX.programs;
- list=list.slice().sort(function(a,b){return (b.votes||0)-(a.votes||0)});
+ '<div class="b"><h3><a href="#/program/'+esc(p.id)+'">'+esc(title)+'</a></h3>'+
+ '<div class="meta">by <a href="#/profile/'+esc(p.authorKaid||'')+'">'+txt(p.authorNickname||'unknown')+'</a></div>'+
+ '<div class="meta"><span class="votes">▲ '+fmtNum(p.votes)+' votes</span> · '+fmtNum(p.spinoffs)+' spin-offs'+(p.comments!=null?' · '+fmtNum(p.comments)+' comments':'')+(p.editorType?' · '+esc(p.editorType):'')+(p.created?' · '+fmtDate(p.created):'')+'</div></div></div>'}
+function gridWithMore(list,renderItem,emptyMsg){
+ currentList=list;currentRender=renderItem||card;
+ if(!list.length)return '<div class="empty">'+emptyMsg+'</div>';
+ var h='<div class="grid" id="grid">'+list.slice(0,shownCount).map(currentRender).join('')+'</div>';
+ h+='<p class="meta" id="showing" style="text-align:center;margin-top:16px">Showing '+Math.min(shownCount,list.length)+' of '+fmtNum(list.length)+'</p>';
+ if(list.length>shownCount)h+='<button class="btn loadmore" id="moreBtn" onclick="loadMore()">Load more</button>';
+ return h}
+function loadMore(){shownCount+=PAGE;var g=document.getElementById('grid');if(!g||!currentList)return;
+ g.innerHTML=currentList.slice(0,shownCount).map(currentRender).join('');
+ var s=document.getElementById('showing');if(s)s.textContent='Showing '+Math.min(shownCount,currentList.length)+' of '+fmtNum(currentList.length);
+ var b=document.getElementById('moreBtn');if(b&&shownCount>=currentList.length)b.remove()}
+function sortList(list,sort){
+ list=list.slice();
+ if(sort==='RECENT'){list.sort(function(a,b){
+   var da=a.created?Date.parse(a.created):0,db=b.created?Date.parse(b.created):0;
+   if(da||db)return db-da;
+   return Number(b.id)-Number(a.id)})}
+ else list.sort(function(a,b){return (b.votes||0)-(a.votes||0)});
+ return list}
+function home(sort){sort=sort||'TOP';shownCount=PAGE;setTitle(sort==='TOP'?'Hotlist':sort);
+ var list=sortList(sort==='ALL'?INDEX.programs:INDEX.programs.filter(function(p){return (p.sorts||'').split(',').indexOf(sort)>=0}),sort);
  document.getElementById('app').innerHTML='<div class="tabs">'+['TOP','HOT','RECENT','ALL'].map(function(s){return '<button class="'+(s===sort?'on':'')+'" onclick="location.hash=\'#/'+(s==='TOP'?'':'sort/'+s)+'\'">'+s+'</button>'}).join('')+'</div>'+
- '<div class="grid">'+list.slice(0,300).map(card).join('')+'</div>'+(list.length>300?'<p class="meta">Showing 300 of '+list.length+' — search to narrow.</p>':'')}
-function postHTML(post,replies){
+ gridWithMore(list,card,'No programs in this list yet.')}
+function postHTML(post,replies,kind){
  var a=post.author||{};
- var h='<div class="post"><span class="who"><a href="#/profile/'+esc(a.kaid||a.id||'')+'">'+esc(a.nickname||'unknown')+'</a></span>'+
- '<span class="when">'+fmtDate(post.date)+'</span> <span class="badge">▲ '+esc(post.sumVotesIncremented||0)+'</span>'+
- '<div class="txt">'+esc(post.content)+'</div>';
- (post.answers||[]).forEach(function(ans){h+='<div class="reply">'+postHTML(ans,[])+'</div>'});
- (replies||[]).forEach(function(r){var ra=r.author||{};h+='<div class="reply post"><span class="who"><a href="#/profile/'+esc(ra.kaid||ra.id||'')+'">'+esc(ra.nickname||'unknown')+'</a></span><span class="when">'+fmtDate(r.date)+'</span> <span class="badge">▲ '+esc(r.sumVotesIncremented||0)+'</span><div class="txt">'+esc(r.content)+'</div></div>'});
+ var h='<div class="post"><span class="badge kind">'+esc(kind||'Comment')+'</span> <span class="who"><a href="#/profile/'+esc(a.kaid||a.id||'')+'">'+txt(a.nickname||'unknown')+'</a></span>'+
+ '<span class="when">'+fmtDate(post.date)+'</span> <span class="badge">▲ '+fmtNum(post.sumVotesIncremented)+'</span>'+
+ '<div class="txt">'+txt(post.content)+'</div>';
+ (post.answers||[]).forEach(function(ans){h+='<div class="reply">'+postHTML(ans,[],'Answer')+'</div>'});
+ (replies||[]).forEach(function(r){var ra=r.author||{};h+='<div class="reply post"><span class="badge kind">Reply</span> <span class="who"><a href="#/profile/'+esc(ra.kaid||ra.id||'')+'">'+txt(ra.nickname||'unknown')+'</a></span><span class="when">'+fmtDate(r.date)+'</span> <span class="badge">▲ '+fmtNum(r.sumVotesIncremented)+'</span><div class="txt">'+txt(r.content)+'</div></div>'});
  return h+'</div>'}
-function buildRunDoc(p,rev,code){
+/* Python/SQL code on KA is stored as JSON: {"files":[{"code":...,"name":...},...]} */
+function parseFiles(code){
+ try{var j=JSON.parse(code);if(j&&j.files&&j.files.length)return j.files.map(function(f,i){return{name:f.name||(i===0?'main.py':'module'+i+'.py'),code:f.code||''}})}catch(e){}
+ return null}
+function buildRunDoc(p,rev,code,files){
  var type=String(p.userAuthoredContentType||'').toUpperCase(),et=String(rev.editorType||'').toLowerCase();
  var isHTML=type==='WEBPAGE'||et.indexOf('webpage')>=0||/<html|<!DOCTYPE/i.test(code);
  var safe=code.replace(/<\/script>/gi,'<\\/script>');
- if(isHTML){return /<html|<!DOCTYPE/i.test(code)?code:'<!DOCTYPE html><html><body>'+code+'</body></html>'}
+ if(isHTML){var doc=/<html|<!DOCTYPE/i.test(code)?code:'<!DOCTYPE html><html><head><meta name="viewport" content="width=device-width,initial-scale=1"></head><body>'+code+'</body></html>';
+  if(!/name=["']viewport/i.test(doc))doc=doc.replace(/<head([^>]*)>/i,'<head$1><meta name="viewport" content="width=device-width,initial-scale=1">');
+  return doc}
  if(type==='PYTHON'||et==='python'){
-  return '<!DOCTYPE html><html><head><meta charset="utf-8"><style>body{margin:0;font-family:monospace;background:#111;color:#eee}pre{padding:12px;white-space:pre-wrap}</style>'+
+  var fileJson=JSON.stringify(files||[{name:'main.py',code:code}]).replace(/<\/script>/gi,'<\\/script>');
+  return '<!DOCTYPE html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><style>body{margin:0;font-family:monospace;background:#111;color:#eee}pre{padding:12px;white-space:pre-wrap;overflow-wrap:anywhere}</style>'+
   '</head><body><pre id="out">Loading Python…</pre><script>'+
-  'var out=document.getElementById("out");function log(t){out.textContent+=t}'+
+  'var out=document.getElementById("out"),wrote=false;function log(t){wrote=true;out.textContent+=t}'+
   'function loadScript(u){return new Promise(function(res,rej){var sc=document.createElement("script");sc.src=u;sc.onload=res;sc.onerror=rej;document.head.appendChild(sc)})}'+
-  'loadScript("https://cdn.jsdelivr.net/pyodide/v0.26.4/full/pyodide.js").catch(function(){return loadScript("https://unpkg.com/pyodide@0.26.4/pyodide.js")}).then(function(){return loadPyodide()}).then(function(py){out.textContent="";py.setStdout({batched:function(t){log(t+"\\n")}});py.setStderr({batched:function(t){log(t+"\\n")}});'+
-  'return py.runPythonAsync(document.getElementById("src").textContent)}).catch(function(e){log(String(e))});<\/script>'+
-  '<script type="text/plain" id="src">'+safe+'<\/script></body></html>'}
+  'loadScript("https://cdn.jsdelivr.net/pyodide/v0.26.4/full/pyodide.js").catch(function(){return loadScript("https://unpkg.com/pyodide@0.26.4/pyodide.js")}).then(function(){return loadPyodide()}).then(function(py){out.textContent="";'+
+  'py.setStdout({batched:function(t){log(t+"\\n")}});py.setStderr({batched:function(t){log(t+"\\n")}});'+
+  'try{py.setStdin({stdin:function(){var v=window.prompt("Program input:");return v===null?"":v}})}catch(e){}'+
+  'var files=JSON.parse(document.getElementById("files").textContent);'+
+  'try{py.FS.writeFile("clear.py","def clear():\\n    print(chr(27)+\'[2J\')\\n")}catch(e){}'+
+  'files.forEach(function(f){try{py.FS.writeFile(f.name,f.code)}catch(e){}});'+
+  'var main=files.filter(function(f){return /main\\.py$/.test(f.name)})[0]||files[0];'+
+  'return py.runPythonAsync(main.code)}).then(function(){if(!wrote)out.textContent="(program finished with no output)"}).catch(function(e){out.textContent+=(out.textContent?"\\n":"")+String(e&&e.message||e)});<\/script>'+
+  '<script type="application/json" id="files">'+fileJson+'<\/script></body></html>'}
  if(type==='SQL'||et.indexOf('sql')>=0){
-  return '<!DOCTYPE html><html><head><meta charset="utf-8"><style>body{margin:0;font-family:monospace;background:#111;color:#eee}pre{padding:12px;white-space:pre-wrap}</style>'+
+  return '<!DOCTYPE html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><style>body{margin:0;font-family:monospace;background:#111;color:#eee}pre{padding:12px;white-space:pre-wrap;overflow-wrap:anywhere}</style>'+
   '</head><body><pre id="out">Loading SQL… (Khan Academy course tables are not in the archive; queries against them will error)</pre><script>'+
   'function loadScript(u){return new Promise(function(res,rej){var sc=document.createElement("script");sc.src=u;sc.onload=res;sc.onerror=rej;document.head.appendChild(sc)})}'+
   'loadScript("https://cdnjs.cloudflare.com/ajax/libs/sql.js/1.10.3/sql-wasm.js").catch(function(){return loadScript("https://cdn.jsdelivr.net/npm/sql.js@1.10.3/dist/sql-wasm.js")}).then(function(){return initSqlJs({locateFile:function(f){return "https://cdnjs.cloudflare.com/ajax/libs/sql.js/1.10.3/"+f}}).then(function(SQL){var db=new SQL.Database();var out=document.getElementById("out");out.textContent="";'+
-  'try{var res=db.exec(document.getElementById("src").textContent);res.forEach(function(r){out.textContent+=r.columns.join(" | ")+"\\n"+r.values.map(function(v){return v.join(" | ")}).join("\\n")+"\\n"})}catch(e){out.textContent+=String(e)}}).catch(function(e){document.getElementById("out").textContent="SQL failed to load: "+String(e)})});<\/script>'+
+  'try{var res=db.exec(document.getElementById("src").textContent);if(!res.length)out.textContent="(query ran, no rows returned)";res.forEach(function(r){out.textContent+=r.columns.join(" | ")+"\\n"+r.values.map(function(v){return v.join(" | ")}).join("\\n")+"\\n"})}catch(e){out.textContent+=String(e)}}).catch(function(e){document.getElementById("out").textContent="SQL failed to load: "+String(e)})});<\/script>'+
   '<script type="text/plain" id="src">'+safe+'<\/script></body></html>'}
- // Processing.js (PJS) — the vast majority of KA programs
+ // Processing.js (PJS) — the vast majority of KA programs. Canvas is
+ // scaled down to fit narrow screens instead of being clipped.
  var W=p.width||400,H=p.height||400;
- return '<!DOCTYPE html><html><head><meta charset="utf-8"><style>body{margin:0;background:#fff;font-family:sans-serif}canvas{display:block;margin:0 auto;outline:none}#err{color:#b00020;white-space:pre-wrap;padding:6px 10px;font-size:13px}</style>'+
+ return '<!DOCTYPE html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><style>body{margin:0;background:#fff;font-family:sans-serif;overflow:hidden}#stage{margin:0 auto;position:relative}canvas{display:block;outline:none;transform-origin:top left}#err{color:#b00020;white-space:pre-wrap;padding:6px 10px;font-size:13px}</style>'+
  '<script>try{var _store={};var _ls={getItem:function(k){return k in _store?_store[k]:null},setItem:function(k,v){_store[k]=String(v)},removeItem:function(k){delete _store[k]},clear:function(){_store={}}};Object.defineProperty(window,"localStorage",{value:_ls});Object.defineProperty(window,"sessionStorage",{value:_ls})}catch(e){}<\/script>'+'<script src="'+location.href.split('#')[0].replace(/[^/]*$/,'')+'vendor/processing.min.js"><\/script></head><body>'+
- '<canvas id="c" width="'+W+'" height="'+H+'" tabindex="0"></canvas><div id="err"></div><script>'+
+ '<div id="stage"><canvas id="c" width="'+W+'" height="'+H+'" tabindex="0"></canvas></div><div id="err"></div><script>'+
+ 'function fit(){var s=Math.min(1,window.innerWidth/'+W+');var c=document.getElementById("c"),st=document.getElementById("stage");c.style.transform="scale("+s+")";st.style.width=('+W+'*s)+"px";st.style.height=('+H+'*s)+"px"}'+
+ 'window.addEventListener("resize",fit);fit();'+
  'function showErr(e){document.getElementById("err").textContent+=String(e&&e.message||e)+"\\n"}'+
  'window.onerror=function(m){showErr(m)};'+
  'function sketch(p){with(p){'+
@@ -114,48 +161,124 @@ function buildRunDoc(p,rev,code){
  'try{if(typeof keyReleased==="function")p.keyReleased=keyReleased}catch(e){}'+
  'try{if(typeof keyTyped==="function")p.keyTyped=keyTyped}catch(e){}'+
  '}}'+
- 'try{new Processing(document.getElementById("c"),sketch)}catch(e){showErr(e)}'+
+ 'try{new Processing(document.getElementById("c"),sketch);fit()}catch(e){showErr(e)}'+
  '<\/script></body></html>'}
+var EDIT=null;
+function runEdited(){if(!EDIT)return;saveEditor();
+ var f=document.getElementById('runframe');if(!f)return;
+ var main=EDIT.files.filter(function(x){return /main\.py$/.test(x.name)})[0]||EDIT.files[0];
+ f.srcdoc=buildRunDoc(EDIT.p,EDIT.rev,EDIT.files.length>1||EDIT.isPython?main.code:EDIT.files[0].code,EDIT.files)}
+function saveEditor(){if(!EDIT)return;var ta=document.getElementById('codeEditor');
+ if(ta)EDIT.files[EDIT.cur||0].code=ta.value}
+function switchFile(){saveEditor();var sel=document.getElementById('fileSel'),ta=document.getElementById('codeEditor');
+ if(sel&&ta){EDIT.cur=Number(sel.value);ta.value=EDIT.files[EDIT.cur].code}}
 function programPage(id){
  var meta=INDEX.programs.filter(function(p){return String(p.id)===String(id)})[0];
+ if(!meta){setTitle('Program not found');
+  document.getElementById('app').innerHTML='<div class="empty"><h1>Program not found</h1><p>No archived program with ID '+esc(id)+'.</p><p><a href="#/">Back to the hotlist</a></p></div>';return}
+ setTitle(decodeEntities(meta.title||'Program'));
  document.getElementById('app').innerHTML='<div class="empty">Loading program…</div>';
- Promise.all((meta&&meta.shards&&meta.shards.length?meta.shards:[meta&&meta.shard?meta.shard:'programs-0001.jsonl']).map(shard)).then(function(all){var rows=[].concat.apply([],all);
-  var parts=rows.filter(function(r){return String(r.id)===String(id)});var row=parts[0];if(row&&parts.length>1){row={id:row.id,program:row.program,comments:[],questions:[],replies:{}};parts.forEach(function(x){row.comments=row.comments.concat(x.comments||[]);row.questions=row.questions.concat(x.questions||[]);Object.assign(row.replies,x.replies||{})})}
-  if(!row){document.getElementById('app').innerHTML='<div class="empty">Program indexed, full crawl pending. <a href="https://www.khanacademy.org'+esc(meta?meta.url:'')+'">Original on Khan Academy</a></div>';return}
-  var p=row.program||{},rev=p.revision||p.latestRevision||{},code=rev.code||'';
-  var runDoc=buildRunDoc(p,rev,code);
-  var h='<div class="program-head"><h1>'+esc(p.title||p.translatedTitle||(meta&&meta.title)||'Program')+'</h1>'+
-  '<div class="meta">by <a href="#/profile/'+esc(p.kaid||(p.creatorProfile&&p.creatorProfile.kaid)||'')+'">'+esc((p.creatorProfile&&p.creatorProfile.nickname)||(meta&&meta.authorNickname)||'')+'</a> · <span class="votes">▲ '+esc(p.sumVotesIncremented||(meta&&meta.votes)||0)+' votes</span> · '+esc(p.spinoffCount||0)+' spin-offs · created '+fmtDate(p.created)+' · <a href="https://www.khanacademy.org'+esc(p.url||(meta&&meta.url)||'')+'">original</a></div>'+
-  (p.description?'<p>'+esc(p.description)+'</p>':'')+'</div>'+
-  '<p><button onclick="var f=document.getElementById(\'runframe\');f.srcdoc=f.srcdoc">↻ Restart program</button> <span class="meta">'+esc(p.userAuthoredContentType||rev.editorType||'')+'</span></p><div class="split"><pre class="code">'+esc(code)+'</pre><iframe id="runframe" class="run" sandbox="allow-scripts allow-modals" srcdoc="'+esc(runDoc)+'"></iframe></div>';
-  h+='<section class="discussion"><h2>Discussion — '+(row.comments||[]).length+' comments · '+(row.questions||[]).length+' questions</h2>';
-  (row.comments||[]).forEach(function(c){h+=postHTML(c,(row.replies||{})[c.key])});
-  h+='<h2>Questions &amp; answers</h2>';
-  (row.questions||[]).forEach(function(c){h+=postHTML(c,(row.replies||{})[c.key])});
+ var shardNames=(meta.shards&&meta.shards.length)?meta.shards:(meta.shard?[meta.shard]:[]);
+ if(!shardNames.length){notCrawled(meta);return}
+ Promise.all(shardNames.map(shard)).then(function(all){var rows=[].concat.apply([],all);
+  var parts=rows.filter(function(r){return String(r.id)===String(id)});
+  if(!parts.length){notCrawled(meta);return}
+  var withProg=parts.filter(function(x){return x.program})[0]||parts[0];
+  var row={id:id,program:withProg.program,comments:[],questions:[],replies:{}};
+  parts.forEach(function(x){row.comments=row.comments.concat(x.comments||[]);row.questions=row.questions.concat(x.questions||[]);Object.assign(row.replies,x.replies||{})});
+  var p=row.program||{},rev=p.revision||p.latestRevision||{},rawCode=rev.code||'';
+  var isPython=String(p.userAuthoredContentType||'').toUpperCase()==='PYTHON'||String(rev.editorType||'').toLowerCase()==='python';
+  var files=isPython?(parseFiles(rawCode)||[{name:'main.py',code:rawCode}]):[{name:'code',code:rawCode}];
+  EDIT={p:p,rev:rev,files:files,isPython:isPython,cur:0};
+  var title=decodeEntities(p.title||p.translatedTitle||meta.title||'Program');setTitle(title);
+  /* Counts come from the index (same source as the cards) so the two
+     pages never disagree; program-detail counts are the fallback. */
+  var votes=meta.votes!=null?meta.votes:p.sumVotesIncremented;
+  var spinoffs=meta.spinoffs!=null?meta.spinoffs:p.spinoffCount;
+  var authorKaid=p.kaid||(p.creatorProfile&&p.creatorProfile.kaid)||meta.authorKaid||'';
+  var authorName=decodeEntities((p.creatorProfile&&p.creatorProfile.nickname)||meta.authorNickname||'unknown');
+  var created=p.created||meta.created;
+  var h='<div class="program-head"><h1>'+esc(title)+'</h1>'+
+  '<div class="meta">by <a href="#/profile/'+esc(authorKaid)+'">'+esc(authorName)+'</a> · <span class="votes">▲ '+fmtNum(votes)+' votes</span> · '+fmtNum(spinoffs)+' spin-offs'+(created?' · created '+fmtDate(created):'')+' · <a href="https://www.khanacademy.org'+esc(p.url||meta.url||'')+'">original</a></div>'+
+  (p.description?'<p>'+txt(p.description)+'</p>':'')+'</div>'+
+  '<div class="toolbar"><button class="btn primary" onclick="runEdited()">▶ Run</button>'+
+  '<button class="btn" onclick="runEdited()">↻ Restart program</button>'+
+  (files.length>1?'<label class="meta">File <select id="fileSel" onchange="switchFile()">'+files.map(function(f,i){return '<option value="'+i+'">'+esc(f.name)+'</option>'}).join('')+'</select></label>':'')+
+  '<span class="meta">'+esc(p.userAuthoredContentType||rev.editorType||'')+' · code is editable — Run uses your edits</span></div>'+
+  '<div class="split"><textarea class="code" id="codeEditor" spellcheck="false" aria-label="Program code (editable)">'+esc(files[0].code)+'</textarea>'+
+  '<iframe id="runframe" class="run" sandbox="allow-scripts allow-modals" title="Program output"></iframe></div>';
+  h+='<section class="discussion"><h2>Comments ('+fmtNum(row.comments.length)+')</h2>';
+  if(row.comments.length)row.comments.forEach(function(c){h+=postHTML(c,row.replies[c.key],'Comment')});
+  else h+='<p class="meta">No comments on this program.</p>';
+  h+='<h2>Questions &amp; answers ('+fmtNum(row.questions.length)+')</h2>';
+  if(row.questions.length)row.questions.forEach(function(c){h+=postHTML(c,row.replies[c.key],'Question')});
+  else h+='<p class="meta">No questions on this program.</p>';
   h+='</section>';
-  document.getElementById('app').innerHTML=h;window.scrollTo(0,0);
- }).catch(function(e){document.getElementById('app').innerHTML='<div class="empty">'+esc(e.message)+'</div>'})}
+  document.getElementById('app').innerHTML=h;
+  runEdited();
+ }).catch(function(e){document.getElementById('app').innerHTML='<div class="empty">Could not load this program ('+esc(e.message)+'). <a href="#/">Back to the hotlist</a></div>'})}
+function notCrawled(meta){setTitle(decodeEntities(meta.title||'Program'));
+ document.getElementById('app').innerHTML='<div class="empty"><h1>'+txt(meta.title||'Program')+'</h1><p>Indexed, but the full crawl has not reached this program yet, so its code and discussion are not archived here yet.</p><p><span class="votes">▲ '+fmtNum(meta.votes)+' votes</span> · '+fmtNum(meta.spinoffs)+' spin-offs · by <a href="#/profile/'+esc(meta.authorKaid||'')+'">'+txt(meta.authorNickname||'unknown')+'</a></p><p><a href="https://www.khanacademy.org'+esc(meta.url||'')+'">Original on Khan Academy</a> · <a href="#/">Back to the hotlist</a></p></div>'}
+function profileCard(p){return '<div class="card"><div class="b"><h3><a href="#/profile/'+esc(p.kaid)+'">'+txt(p.nickname||'Unknown profile')+'</a></h3><div class="meta">'+(p.done?'Profile archived':'Profile indexed')+'</div></div></div>'}
 function profilePage(kaid){
  var meta=(INDEX.profiles||[]).filter(function(p){return p.kaid===kaid})[0];
- var mine=INDEX.programs.filter(function(p){return p.authorKaid===kaid});
- document.getElementById('app').innerHTML='<h1>'+esc(meta?meta.nickname:kaid)+'</h1><p class="meta"><a href="https://www.khanacademy.org/profile/'+esc(kaid)+'/">Original Khan Academy profile</a></p><div id="prof"></div><h2>Programs ('+mine.length+' indexed)</h2><div class="grid">'+mine.map(card).join('')+'</div>';
- Promise.all((INDEX.profile_shards&&INDEX.profile_shards.length?INDEX.profile_shards:['profiles.jsonl']).map(function(f){return shard(f)})).then(function(partRows){var rows=[].concat.apply([],partRows);var r=rows.filter(function(x){return x.kaid===kaid})[0];if(!r||!r.profile)return;var u=r.profile;
-  document.getElementById('prof').innerHTML='<p>'+esc((u.profile&&u.profile.bio)||u.bio||'')+'</p><p class="meta">'+esc(u.points||'')+' points · joined '+fmtDate(u.joined||u.dateJoined)+'</p>'}).catch(function(){})}
-function profilesPage(){document.getElementById('app').innerHTML='<h1>Profiles</h1><div class="grid">'+(INDEX.profiles||[]).slice(0,600).map(function(p){return '<div class="card"><div class="b"><h3><a href="#/profile/'+esc(p.kaid)+'">'+esc(p.nickname||p.kaid)+'</a></h3><div class="meta">'+esc(p.kaid)+'</div></div></div>'}).join('')+'</div>'}
-function search(q){q=q.toLowerCase();var list=INDEX.programs.filter(function(p){return ((p.title||'')+' '+(p.authorNickname||'')).toLowerCase().indexOf(q)>=0});
- document.getElementById('app').innerHTML='<h1>Search: '+esc(q)+'</h1><div class="grid">'+list.slice(0,300).map(card).join('')+'</div>'}
+ var mine=sortList(INDEX.programs.filter(function(p){return p.authorKaid===kaid}),'TOP');
+ if(!meta&&!mine.length){setTitle('Profile not found');
+  document.getElementById('app').innerHTML='<div class="empty"><h1>Profile not found</h1><p>No archived profile with that ID.</p><p><a href="#/profiles">Browse profiles</a></p></div>';return}
+ var name=decodeEntities((meta&&meta.nickname)||(mine[0]&&mine[0].authorNickname)||'Unknown profile');
+ setTitle(name);shownCount=PAGE;
+ document.getElementById('app').innerHTML='<h1>'+esc(name)+'</h1><p class="meta"><a href="https://www.khanacademy.org/profile/'+esc(kaid)+'/">Original Khan Academy profile</a></p><div id="prof"><p class="meta">Loading profile details…</p></div><h2>Programs ('+fmtNum(mine.length)+' indexed)</h2>'+
+ (mine.length?gridWithMore(mine,card,''):'<p class="meta">No indexed programs by this author.</p>');
+ Promise.all((INDEX.profile_shards&&INDEX.profile_shards.length?INDEX.profile_shards:['profiles.jsonl']).map(function(f){return shard(f)})).then(function(partRows){
+  var rows=[].concat.apply([],partRows);var r=rows.filter(function(x){return x.kaid===kaid})[0];
+  var el=document.getElementById('prof');if(!el)return;
+  if(!r||!r.profile){el.innerHTML='<p class="meta">Profile details not crawled yet — programs below are from the index.</p>';return}
+  var u=r.profile,bio=decodeEntities((u.profile&&u.profile.bio)||u.bio||'');
+  var bits=[];
+  if(u.username)bits.push('@'+esc(u.username));
+  if(u.points)bits.push(fmtNum(u.points)+' points');
+  if(u.joined||u.dateJoined)bits.push('joined '+fmtDate(u.joined||u.dateJoined));
+  if(u.countVideosCompleted)bits.push(fmtNum(u.countVideosCompleted)+' videos completed');
+  try{var bc=typeof u.badgeCounts==='string'?JSON.parse(u.badgeCounts):u.badgeCounts;
+   if(bc){var total=Object.keys(bc).reduce(function(s,k){return s+(bc[k]||0)},0);if(total)bits.push(fmtNum(total)+' badges')}}catch(e){}
+  el.innerHTML=(bio?'<p>'+esc(bio)+'</p>':'<p class="meta">No bio archived.</p>')+(bits.length?'<p class="meta">'+bits.join(' · ')+'</p>':'');
+ }).catch(function(){var el=document.getElementById('prof');if(el)el.innerHTML='<p class="meta">Profile details could not be loaded.</p>'})}
+function profilesPage(){setTitle('Profiles');shownCount=PAGE;
+ document.getElementById('app').innerHTML='<h1>Profiles</h1>'+gridWithMore(INDEX.profiles||[],profileCard,'No profiles indexed yet.')}
+function normalize(s){return decodeEntities(s||'').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/[^a-z0-9]+/g,' ').trim()}
+function search(q){
+ var raw=q;q=normalize(q);shownCount=PAGE;setTitle('Search: '+raw);
+ document.getElementById('q').value=raw;
+ if(!q){document.getElementById('app').innerHTML='<h1>Search</h1><div class="empty">Type something to search programs and people.</div>';return}
+ var tokens=q.split(' ');
+ function matches(hay){hay=normalize(hay);return tokens.every(function(t){return hay.indexOf(t)>=0})}
+ var list=sortList(INDEX.programs.filter(function(p){return matches((p.title||'')+' '+(p.authorNickname||''))}),'TOP');
+ var people=(INDEX.profiles||[]).filter(function(p){return matches(p.nickname||'')});
+ var h='<h1>Search: '+esc(raw)+'</h1>';
+ if(people.length)h+='<h2>People ('+fmtNum(people.length)+')</h2><div class="grid">'+people.slice(0,60).map(profileCard).join('')+'</div>'+(people.length>60?'<p class="meta">Showing 60 of '+fmtNum(people.length)+' people.</p>':'');
+ h+='<h2>Programs ('+fmtNum(list.length)+')</h2>';
+ h+=gridWithMore(list,card,'No programs or people match “'+esc(raw)+'”. Try fewer or different words.');
+ document.getElementById('app').innerHTML=h}
 function route(){var h=location.hash.replace(/^#\//,'');var parts=h.split('/');
+ var isHome=!h||parts[0]==='sort'||parts[0]==='programs';
+ document.getElementById('hero').style.display=isHome?'':'none';
+ if(parts[0]!=='search')document.getElementById('q').value='';
+ window.scrollTo(0,0);
  if(!h)home('TOP');else if(parts[0]==='sort')home(parts[1]);else if(parts[0]==='programs')home('ALL');
- else if(parts[0]==='program')programPage(parts[1]);else if(parts[0]==='profile')profilePage(parts[1]);
- else if(parts[0]==='profiles')profilesPage();else if(parts[0]==='search')search(decodeURIComponent(parts.slice(1).join('/')));else home('TOP')}
-document.getElementById('q').addEventListener('keydown',function(e){if(e.key==='Enter')location.hash='#/search/'+encodeURIComponent(e.target.value)});
+ else if(parts[0]==='program')programPage(decodeURIComponent(parts[1]||''));
+ else if(parts[0]==='profile')profilePage(decodeURIComponent(parts[1]||''));
+ else if(parts[0]==='profiles')profilesPage();
+ else if(parts[0]==='search')search(decodeURIComponent(parts.slice(1).join('/')));
+ else{setTitle('Page not found');document.getElementById('app').innerHTML='<div class="empty"><h1>Page not found</h1><p><a href="#/">Back to the hotlist</a></p></div>'}}
+document.getElementById('q').addEventListener('keydown',function(e){if(e.key==='Enter'){var v=e.target.value.trim();location.hash='#/search/'+encodeURIComponent(v);if(location.hash==='#/search/'+encodeURIComponent(v))route()}});
 loadJSON('data/index.json').then(function(idx){
  if(idx.programs)return idx;
  return Promise.all([].concat((idx.program_parts||[]).map(function(f){return loadJSON('data/'+f)}),(idx.profile_parts||[]).map(function(f){return loadJSON('data/'+f)}))).then(function(parts){
   var np=(idx.program_parts||[]).length;
   idx.programs=[].concat.apply([],parts.slice(0,np));idx.profiles=[].concat.apply([],parts.slice(np));return idx;});
 }).then(function(idx){INDEX=idx;
- document.getElementById('stats').textContent=idx.programs.length+' programs indexed · '+(idx.profiles||[]).length+' profiles · updated '+idx.generated_at;
+ var c=idx.counts||{};
+ document.getElementById('stats').textContent=fmtNum(idx.programs.length)+' programs indexed · '+fmtNum(c.programs_crawled)+' fully crawled · '+fmtNum(c.comments)+' comments · '+fmtNum((idx.profiles||[]).length)+' profiles'+(idx.generated_at?' · updated '+fmtDate(idx.generated_at):'');
  window.addEventListener('hashchange',route);route();
-}).catch(function(e){document.getElementById('app').innerHTML='<div class="empty">Archive index not generated yet ('+esc(e.message)+'). Run scripts/build_index.py</div>'});
+}).catch(function(e){document.getElementById('app').innerHTML='<div class="empty">Archive index could not be loaded ('+esc(e.message)+').</div>'});
 </script></body></html>
