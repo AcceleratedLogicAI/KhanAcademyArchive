@@ -37,6 +37,9 @@ def db():
     c.executescript("""CREATE TABLE IF NOT EXISTS programs(id TEXT PRIMARY KEY,title TEXT,author_kaid TEXT,author_nickname TEXT,votes INT,spinoffs INT,url TEXT,sorts TEXT,done INT DEFAULT 0,comments INT,questions INT,replies INT,error TEXT);
     CREATE TABLE IF NOT EXISTS cursors(sort TEXT PRIMARY KEY,cursor TEXT,pages INT,complete INT);
     CREATE TABLE IF NOT EXISTS profiles(kaid TEXT PRIMARY KEY,nickname TEXT,done INT DEFAULT 0,error TEXT);""")
+    for col in ("image_path TEXT","editor_type TEXT","prog_type TEXT"):
+        try: c.execute(f"ALTER TABLE programs ADD COLUMN {col}")
+        except Exception: pass
     return c
 def append_jsonl(name,obj):
     with _lock:
@@ -49,8 +52,8 @@ def enumerate_sort(sort,pages):
         d=call("hotlist",{"onlyOfficialProjectSpinoffs":False,"sort":sort,"pageInfo":{"itemsPerPage":100,"cursor":cursor}})
         lt=d["data"]["listTopPrograms"]; progs=lt["programs"]
         for pr in progs:
-            c.execute("INSERT INTO programs(id,title,author_kaid,author_nickname,votes,spinoffs,url,sorts) VALUES(?,?,?,?,?,?,?,?) ON CONFLICT(id) DO UPDATE SET votes=excluded.votes,sorts=CASE WHEN instr(sorts,excluded.sorts)>0 THEN sorts ELSE sorts||','||excluded.sorts END",
-              (pr["id"],pr.get("translatedTitle"),(pr.get("author") or {}).get("kaid"),pr.get("authorNickname"),pr.get("sumVotesIncremented"),pr.get("displayableSpinoffCount"),pr.get("url"),sort))
+            c.execute("INSERT INTO programs(id,title,author_kaid,author_nickname,votes,spinoffs,url,sorts,image_path) VALUES(?,?,?,?,?,?,?,?,?) ON CONFLICT(id) DO UPDATE SET votes=excluded.votes,image_path=COALESCE(excluded.image_path,programs.image_path),sorts=CASE WHEN instr(sorts,excluded.sorts)>0 THEN sorts ELSE sorts||','||excluded.sorts END",
+              (pr["id"],pr.get("translatedTitle"),(pr.get("author") or {}).get("kaid"),pr.get("authorNickname"),pr.get("sumVotesIncremented"),pr.get("displayableSpinoffCount"),pr.get("url"),sort,pr.get("imagePath")))
             if (pr.get("author") or {}).get("kaid"):
                 c.execute("INSERT OR IGNORE INTO profiles(kaid,nickname) VALUES(?,?)",(pr["author"]["kaid"],pr.get("authorNickname")))
         cursor=lt.get("cursor"); pdone+=1; complete=1 if lt.get("complete") or not progs else 0
@@ -95,7 +98,7 @@ def crawl_program(row):
         c=db()
         for k,n in kaids: c.execute("INSERT OR IGNORE INTO profiles(kaid,nickname) VALUES(?,?)",(k,n))
         nr=sum(len(v) for v in replies.values() if isinstance(v,list))
-        c.execute("UPDATE programs SET done=1,comments=?,questions=?,replies=?,error=NULL WHERE id=?",(len(comments),len(questions),nr,pid)); c.commit(); c.close()
+        c.execute("UPDATE programs SET done=1,comments=?,questions=?,replies=?,error=NULL,image_path=COALESCE(?,image_path),editor_type=?,prog_type=? WHERE id=?",(len(comments),len(questions),nr,(prog or {}).get("imagePath"),((prog or {}).get("revision") or {}).get("editorType"),(prog or {}).get("userAuthoredContentType"),pid)); c.commit(); c.close()
         return pid,len(comments),len(questions),nr
     except Exception as e:
         c=db(); c.execute("UPDATE programs SET error=? WHERE id=?",(str(e)[:300],pid)); c.commit(); c.close()

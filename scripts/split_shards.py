@@ -26,9 +26,21 @@ for r in chunked:
     cur.append(line); size+=len(line)
 if cur: open(os.path.join(ROOT,f"repo/data/programs-{n:04d}.jsonl"),"w").writelines(cur)
 idx=json.load(open(os.path.join(ROOT,"site/data/index.json")))
+# Enrich index with thumbnail/editor info from crawled program rows so cards
+# show real KA thumbnails (site falls back to a generated placeholder).
+meta={}
+for r in rows:
+    prog=r.get("program") or {}
+    if prog: meta[str(r["id"])]=(prog.get("imagePath"),(prog.get("revision") or {}).get("editorType"),prog.get("userAuthoredContentType"))
 for p in idx["programs"]:
+    m=meta.get(str(p["id"]))
+    if m:
+        if m[0]: p["imagePath"]=m[0]
+        if m[1]: p["editorType"]=m[1]
+        if m[2]: p["type"]=m[2]
     sh=sorted(set(shard_of.get(str(p["id"]),[]))); p["shard"]=sh[0] if sh else "programs-0001.jsonl"; p["shards"]=sh
-# Split the site index into <2MB parts: a single index.json outgrew the
+# Split the site index into <1.28MB parts so each part packs with a ~3.2MB
+# program shard under the 4.5MB push cap (fewer approvals). A single index.json outgrew the
 # GitHub push payload limit (HTTP 413 at ~5.3MB). index.json is now a
 # small manifest; the site loader assembles parts client-side.
 def write_parts(name,items):
@@ -36,7 +48,7 @@ def write_parts(name,items):
     parts=[]; cur=[]; size=2
     for it in items:
         l=len(json.dumps(it,ensure_ascii=False))+1
-        if size+l>2_000_000 and cur:
+        if size+l>1_280_000 and cur:
             fn=f"index-{name}-{len(parts)+1:04d}.json"; json.dump(cur,open(os.path.join(ROOT,"repo/data",fn),"w"),ensure_ascii=False); parts.append(fn); cur=[]; size=2
         cur.append(it); size+=l
     if cur:

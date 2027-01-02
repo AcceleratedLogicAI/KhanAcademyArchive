@@ -43,10 +43,16 @@ function esc(s){return String(s==null?'':s).replace(/[&<>"']/g,function(c){retur
 function fmtDate(d){if(!d)return'';var t=new Date(d);return isNaN(t)?esc(d):t.toLocaleString()}
 function loadJSON(u){return fetch(u).then(function(r){if(!r.ok)throw new Error(u+' '+r.status);return r.json()})}
 function shard(name){if(!SHARDS[name])SHARDS[name]=fetch('data/'+name).then(function(r){return r.text()}).then(function(t){return t.trim().split('\n').filter(Boolean).map(function(l){return JSON.parse(l)})});return SHARDS[name]}
-function card(p){return '<div class="card">'+(p.imagePath?'<img loading="lazy" src="https://www.khanacademy.org'+esc(p.imagePath)+'" alt="">':'<img alt="">')+
+function thumbPlaceholder(title,id){var h=0,str=String(id||title||'');for(var i=0;i<str.length;i++)h=(h*31+str.charCodeAt(i))%360;
+ var initials=String(title||'?').replace(/[^A-Za-z0-9 ]/g,'').split(/\s+/).filter(Boolean).slice(0,2).map(function(w){return w[0].toUpperCase()}).join('')||'?';
+ var svg='<svg xmlns="http://www.w3.org/2000/svg" width="400" height="250"><defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="hsl('+h+',65%,45%)"/><stop offset="1" stop-color="hsl('+((h+60)%360)+',70%,30%)"/></linearGradient></defs><rect width="400" height="250" fill="url(#g)"/><circle cx="330" cy="45" r="70" fill="rgba(255,255,255,.18)"/><circle cx="60" cy="220" r="90" fill="rgba(0,0,0,.15)"/><text x="200" y="145" font-family="Arial,sans-serif" font-size="84" font-weight="bold" fill="rgba(255,255,255,.92)" text-anchor="middle">'+initials+'</text></svg>';
+ return 'data:image/svg+xml;charset=utf-8,'+encodeURIComponent(svg)}
+function thumbErr(img){img.onerror=null;img.src=thumbPlaceholder(img.getAttribute('data-title'),img.getAttribute('data-id'))}
+function card(p){var thumb=p.imagePath?'<img loading="lazy" referrerpolicy="no-referrer" src="https://www.khanacademy.org'+esc(p.imagePath)+'" data-title="'+esc(p.title||'')+'" data-id="'+esc(p.id)+'" onerror="thumbErr(this)" alt="">':'<img loading="lazy" src="'+thumbPlaceholder(p.title,p.id)+'" alt="">';
+ return '<div class="card">'+thumb+
  '<div class="b"><h3><a href="#/program/'+esc(p.id)+'">'+esc(p.title||'Untitled')+'</a></h3>'+
  '<div class="meta">by <a href="#/profile/'+esc(p.authorKaid||'')+'">'+esc(p.authorNickname||'unknown')+'</a></div>'+
- '<div class="meta"><span class="votes">▲ '+esc(p.votes||0)+' votes</span> · '+esc(p.spinoffs||0)+' spin-offs'+(p.comments!=null?' · '+p.comments+' comments':'')+'</div></div></div>'}
+ '<div class="meta"><span class="votes">▲ '+esc(p.votes||0)+' votes</span> · '+esc(p.spinoffs||0)+' spin-offs'+(p.comments!=null?' · '+p.comments+' comments':'')+(p.editorType?' · '+esc(p.editorType):'')+'</div></div></div>'}
 function home(sort){sort=sort||'TOP';var list=INDEX.programs.filter(function(p){return (p.sorts||'').indexOf(sort)>=0});
  if(sort==='ALL')list=INDEX.programs;
  list=list.slice().sort(function(a,b){return (b.votes||0)-(a.votes||0)});
@@ -60,6 +66,56 @@ function postHTML(post,replies){
  (post.answers||[]).forEach(function(ans){h+='<div class="reply">'+postHTML(ans,[])+'</div>'});
  (replies||[]).forEach(function(r){var ra=r.author||{};h+='<div class="reply post"><span class="who"><a href="#/profile/'+esc(ra.kaid||ra.id||'')+'">'+esc(ra.nickname||'unknown')+'</a></span><span class="when">'+fmtDate(r.date)+'</span> <span class="badge">▲ '+esc(r.sumVotesIncremented||0)+'</span><div class="txt">'+esc(r.content)+'</div></div>'});
  return h+'</div>'}
+function buildRunDoc(p,rev,code){
+ var type=String(p.userAuthoredContentType||'').toUpperCase(),et=String(rev.editorType||'').toLowerCase();
+ var isHTML=type==='WEBPAGE'||et.indexOf('webpage')>=0||/<html|<!DOCTYPE/i.test(code);
+ var safe=code.replace(/<\/script>/gi,'<\\/script>');
+ if(isHTML){return /<html|<!DOCTYPE/i.test(code)?code:'<!DOCTYPE html><html><body>'+code+'</body></html>'}
+ if(type==='PYTHON'||et==='python'){
+  return '<!DOCTYPE html><html><head><meta charset="utf-8"><style>body{margin:0;font-family:monospace;background:#111;color:#eee}pre{padding:12px;white-space:pre-wrap}</style>'+
+  '</head><body><pre id="out">Loading Python…</pre><script>'+
+  'var out=document.getElementById("out");function log(t){out.textContent+=t}'+
+  'function loadScript(u){return new Promise(function(res,rej){var sc=document.createElement("script");sc.src=u;sc.onload=res;sc.onerror=rej;document.head.appendChild(sc)})}'+
+  'loadScript("https://cdn.jsdelivr.net/pyodide/v0.26.4/full/pyodide.js").catch(function(){return loadScript("https://unpkg.com/pyodide@0.26.4/pyodide.js")}).then(function(){return loadPyodide()}).then(function(py){out.textContent="";py.setStdout({batched:function(t){log(t+"\\n")}});py.setStderr({batched:function(t){log(t+"\\n")}});'+
+  'return py.runPythonAsync(document.getElementById("src").textContent)}).catch(function(e){log(String(e))});<\/script>'+
+  '<script type="text/plain" id="src">'+safe+'<\/script></body></html>'}
+ if(type==='SQL'||et.indexOf('sql')>=0){
+  return '<!DOCTYPE html><html><head><meta charset="utf-8"><style>body{margin:0;font-family:monospace;background:#111;color:#eee}pre{padding:12px;white-space:pre-wrap}</style>'+
+  '</head><body><pre id="out">Loading SQL… (Khan Academy course tables are not in the archive; queries against them will error)</pre><script>'+
+  'function loadScript(u){return new Promise(function(res,rej){var sc=document.createElement("script");sc.src=u;sc.onload=res;sc.onerror=rej;document.head.appendChild(sc)})}'+
+  'loadScript("https://cdnjs.cloudflare.com/ajax/libs/sql.js/1.10.3/sql-wasm.js").catch(function(){return loadScript("https://cdn.jsdelivr.net/npm/sql.js@1.10.3/dist/sql-wasm.js")}).then(function(){return initSqlJs({locateFile:function(f){return "https://cdnjs.cloudflare.com/ajax/libs/sql.js/1.10.3/"+f}}).then(function(SQL){var db=new SQL.Database();var out=document.getElementById("out");out.textContent="";'+
+  'try{var res=db.exec(document.getElementById("src").textContent);res.forEach(function(r){out.textContent+=r.columns.join(" | ")+"\\n"+r.values.map(function(v){return v.join(" | ")}).join("\\n")+"\\n"})}catch(e){out.textContent+=String(e)}}).catch(function(e){document.getElementById("out").textContent="SQL failed to load: "+String(e)})});<\/script>'+
+  '<script type="text/plain" id="src">'+safe+'<\/script></body></html>'}
+ // Processing.js (PJS) — the vast majority of KA programs
+ var W=p.width||400,H=p.height||400;
+ return '<!DOCTYPE html><html><head><meta charset="utf-8"><style>body{margin:0;background:#fff;font-family:sans-serif}canvas{display:block;margin:0 auto;outline:none}#err{color:#b00020;white-space:pre-wrap;padding:6px 10px;font-size:13px}</style>'+
+ '<script>try{var _store={};var _ls={getItem:function(k){return k in _store?_store[k]:null},setItem:function(k,v){_store[k]=String(v)},removeItem:function(k){delete _store[k]},clear:function(){_store={}}};Object.defineProperty(window,"localStorage",{value:_ls});Object.defineProperty(window,"sessionStorage",{value:_ls})}catch(e){}<\/script>'+'<script src="'+location.href.split('#')[0].replace(/[^/]*$/,'')+'vendor/processing.min.js"><\/script></head><body>'+
+ '<canvas id="c" width="'+W+'" height="'+H+'" tabindex="0"></canvas><div id="err"></div><script>'+
+ 'function showErr(e){document.getElementById("err").textContent+=String(e&&e.message||e)+"\\n"}'+
+ 'window.onerror=function(m){showErr(m)};'+
+ 'function sketch(p){with(p){'+
+ 'size('+W+','+H+');try{angleMode(DEGREES)}catch(e){}'+
+ 'var getImage=function(path){return loadImage("https://cdn.kastatic.org/third_party/javascript-khansrc/live-editor/build/images/"+path+".png")};'+
+ 'var getSound=function(){return null};var playSound=function(){};'+
+ 'var Program={restart:function(){location.reload()},Restart:function(){location.reload()}};'+
+ 'var debug=function(x){console.log(x)};var println=function(x){console.log(x)};'+
+ 'p.mouseIsPressed=false;p.keyIsPressed=false;'+
+ 'var cv=p.externals&&p.externals.canvas;if(cv){cv.addEventListener("mousedown",function(){p.mouseIsPressed=true;cv.focus()});window.addEventListener("mouseup",function(){p.mouseIsPressed=false});cv.addEventListener("keydown",function(){p.keyIsPressed=true});cv.addEventListener("keyup",function(){p.keyIsPressed=false})}'+
+ 'try{\n'+safe+'\n}catch(e){showErr(e)}'+
+ 'try{if(typeof draw==="function")p.draw=draw}catch(e){}'+
+ 'try{if(typeof mouseClicked==="function")p.mouseClicked=mouseClicked}catch(e){}'+
+ 'try{if(typeof mousePressed==="function")p.mousePressed=mousePressed}catch(e){}'+
+ 'try{if(typeof mouseReleased==="function")p.mouseReleased=mouseReleased}catch(e){}'+
+ 'try{if(typeof mouseMoved==="function")p.mouseMoved=mouseMoved}catch(e){}'+
+ 'try{if(typeof mouseDragged==="function")p.mouseDragged=mouseDragged}catch(e){}'+
+ 'try{if(typeof mouseOver==="function")p.mouseOver=mouseOver}catch(e){}'+
+ 'try{if(typeof mouseOut==="function")p.mouseOut=mouseOut}catch(e){}'+
+ 'try{if(typeof keyPressed==="function")p.keyPressed=keyPressed}catch(e){}'+
+ 'try{if(typeof keyReleased==="function")p.keyReleased=keyReleased}catch(e){}'+
+ 'try{if(typeof keyTyped==="function")p.keyTyped=keyTyped}catch(e){}'+
+ '}}'+
+ 'try{new Processing(document.getElementById("c"),sketch)}catch(e){showErr(e)}'+
+ '<\/script></body></html>'}
 function programPage(id){
  var meta=INDEX.programs.filter(function(p){return String(p.id)===String(id)})[0];
  document.getElementById('app').innerHTML='<div class="empty">Loading program…</div>';
@@ -67,12 +123,11 @@ function programPage(id){
   var parts=rows.filter(function(r){return String(r.id)===String(id)});var row=parts[0];if(row&&parts.length>1){row={id:row.id,program:row.program,comments:[],questions:[],replies:{}};parts.forEach(function(x){row.comments=row.comments.concat(x.comments||[]);row.questions=row.questions.concat(x.questions||[]);Object.assign(row.replies,x.replies||{})})}
   if(!row){document.getElementById('app').innerHTML='<div class="empty">Program indexed, full crawl pending. <a href="https://www.khanacademy.org'+esc(meta?meta.url:'')+'">Original on Khan Academy</a></div>';return}
   var p=row.program||{},rev=p.revision||p.latestRevision||{},code=rev.code||'';
-  var isHTML=/<html|<!DOCTYPE/i.test(code);
-  var runDoc=isHTML?code:'<!DOCTYPE html><html><body><canvas id="c" width="400" height="400"></canvas><script>var width=400,height=400;function background(c){var x=document.getElementById("c").getContext("2d");x.fillStyle=c;x.fillRect(0,0,400,400)}try{'+code.replace(/<\/script>/g,'<\\/script>')+'}catch(e){document.body.innerHTML+="<pre>"+e+"</pre>"}<\/script></body></html>';
+  var runDoc=buildRunDoc(p,rev,code);
   var h='<div class="program-head"><h1>'+esc(p.title||p.translatedTitle||(meta&&meta.title)||'Program')+'</h1>'+
   '<div class="meta">by <a href="#/profile/'+esc(p.kaid||(p.creatorProfile&&p.creatorProfile.kaid)||'')+'">'+esc((p.creatorProfile&&p.creatorProfile.nickname)||(meta&&meta.authorNickname)||'')+'</a> · <span class="votes">▲ '+esc(p.sumVotesIncremented||(meta&&meta.votes)||0)+' votes</span> · '+esc(p.spinoffCount||0)+' spin-offs · created '+fmtDate(p.created)+' · <a href="https://www.khanacademy.org'+esc(p.url||(meta&&meta.url)||'')+'">original</a></div>'+
   (p.description?'<p>'+esc(p.description)+'</p>':'')+'</div>'+
-  '<div class="split"><pre class="code">'+esc(code)+'</pre><iframe class="run" sandbox="allow-scripts" srcdoc="'+esc(runDoc)+'"></iframe></div>';
+  '<p><button onclick="var f=document.getElementById(\'runframe\');f.srcdoc=f.srcdoc">↻ Restart program</button> <span class="meta">'+esc(p.userAuthoredContentType||rev.editorType||'')+'</span></p><div class="split"><pre class="code">'+esc(code)+'</pre><iframe id="runframe" class="run" sandbox="allow-scripts allow-modals" srcdoc="'+esc(runDoc)+'"></iframe></div>';
   h+='<section class="discussion"><h2>Discussion — '+(row.comments||[]).length+' comments · '+(row.questions||[]).length+' questions</h2>';
   (row.comments||[]).forEach(function(c){h+=postHTML(c,(row.replies||{})[c.key])});
   h+='<h2>Questions &amp; answers</h2>';
